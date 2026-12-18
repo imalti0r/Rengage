@@ -49,8 +49,8 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "FileDescription", "Engage PC Recomp\\0"
-      VALUE "ProductName", "Engage PC Recomp\\0"
+      VALUE "FileDescription", "Rengage\\0"
+      VALUE "ProductName", "Rengage\\0"
       VALUE "FileVersion", "0.1.0\\0"
       VALUE "OriginalFilename", "engage.exe\\0"
     END

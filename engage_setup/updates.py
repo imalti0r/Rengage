@@ -12,8 +12,8 @@ import zipfile
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-RELEASES_API = 'https://api.github.com/repos/imalti0r/engage-pc-recomp/releases?per_page=20'
-RELEASES_PAGE = 'https://github.com/imalti0r/engage-pc-recomp/releases/tag/'
+RELEASES_API = 'https://api.github.com/repos/imalti0r/Rengage/releases?per_page=20'
+RELEASES_PAGE = 'https://github.com/imalti0r/Rengage/releases/tag/'
 VERSION = re.compile(r'^(?:engage-)?v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?$')
 
 
@@ -35,13 +35,13 @@ class Update:
 
 def download_url(tag, name):
     """A release asset's address: GitHub serves assets from a per-tag path."""
-    return f'https://github.com/imalti0r/engage-pc-recomp/releases/download/{quote(tag, safe="")}/{quote(name, safe="")}'
+    return f'https://github.com/imalti0r/Rengage/releases/download/{quote(tag, safe="")}/{quote(name, safe="")}'
 
 
 def asset_names(version):
     """The names a release may give its setup ZIP: versioned (GitLab style) or plain (GitHub style)."""
-    return {f'Engage-Setup-{version}-windows.zip', 'Engage-Setup-windows.zip',
-            f'Engage-Launcher-{version}-windows.zip', 'Engage-Launcher-windows.zip'}
+    return {f'Rengage-Setup-{version}-windows.zip', 'Rengage-Setup-windows.zip',
+            f'Rengage-Launcher-{version}-windows.zip', 'Rengage-Launcher-windows.zip'}
 
 
 def select_update(current, releases):
@@ -74,7 +74,7 @@ def select_update(current, releases):
 
 
 def check_for_update(current):
-    request = Request(RELEASES_API, headers={'User-Agent': 'Engage-PC-Recomp/' + current,
+    request = Request(RELEASES_API, headers={'User-Agent': 'Rengage/' + current,
                                            'Accept': 'application/vnd.github+json'})
     with urlopen(request, timeout=8) as response:
         data = response.read(2 * 1024 * 1024 + 1)
@@ -90,7 +90,7 @@ class Cancelled(Exception):
 def package_name(version):
     if version_key(version) is None:
         raise ValueError('Invalid update version.')
-    return f'Engage-Setup-{version}-windows'
+    return f'Rengage-Setup-{version}-windows'
 
 
 def validate_update(info):
@@ -111,7 +111,7 @@ def prepare_update(info, current_root, progress, cancel):
         if cancel.is_set():
             raise Cancelled('Update cancelled. Your current version is unchanged.')
     def request(url):
-        return urlopen(Request(url, headers={'User-Agent': 'Engage-PC-Recomp-Updater', 'Accept': '*/*'}), timeout=15)
+        return urlopen(Request(url, headers={'User-Agent': 'Rengage-Updater', 'Accept': '*/*'}), timeout=15)
     check_cancel()
     progress(0, 0, 'Reading update checksum…')
     with request(download_url(tag, 'SHA256SUMS')) as response:
@@ -180,7 +180,7 @@ def prepare_update(info, current_root, progress, cancel):
         if len(folders) != 1 or not folders[0].is_dir():
             raise ValueError('The update does not contain one setup folder.')
         package = folders[0]
-        required = ('VERSION', 'Engage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe', 'engage_setup/gui.py')
+        required = ('VERSION', 'Rengage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe', 'engage_setup/gui.py')
         if any(not (package / name).is_file() for name in required) or (package / 'VERSION').read_text().strip() != info.version:
             raise ValueError('The update is incomplete or has the wrong version.')
         check_cancel()
@@ -206,7 +206,7 @@ def activate_update(current_root, target):
     current = version_key((root / 'VERSION').read_text().strip())
     if current is None or version_key(version) <= current:
         raise ValueError('The update is not newer than this launcher.')
-    entry = target / 'Engage-Launcher.exe'
+    entry = target / 'Rengage-Launcher.exe'
     value = {'version': version, 'root': str(target), 'entry_sha256': hashlib.sha256(entry.read_bytes()).hexdigest()}
     fd, name = tempfile.mkstemp(prefix='.launcher-update-', dir=root)
     try:
@@ -230,7 +230,7 @@ def redirect_target(current_root):
         if target.parent != root.parent or not target.name.startswith(package_name(version)) or \
            version != record['version'] or current is None or version_key(version) <= current:
             return None
-        entry = target / 'Engage-Launcher.exe'
+        entry = target / 'Rengage-Launcher.exe'
         if hashlib.sha256(entry.read_bytes()).hexdigest() != record['entry_sha256']:
             return None
         return entry

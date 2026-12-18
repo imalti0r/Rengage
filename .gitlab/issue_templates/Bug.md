@@ -4,7 +4,7 @@ Do not attach or link game files, keys, firmware or builds. Issues that do are c
 
 ## Existing issues
 
-- [ ] I read the pinned issues and [searched open and closed issues](https://github.com/imalti0r/engage-pc-recomp/issues?q=is%3Aissue) for this bug.
+- [ ] I read the pinned issues and [searched open and closed issues](https://github.com/imalti0r/Rengage/issues?q=is%3Aissue) for this bug.
 
 ## Area
 
@@ -19,7 +19,7 @@ Choose one:
 
 ## Version
 
-_The title line of the settings menu (F1), for example "Engage PC Recomp 0.1.0, game 2.0.0"._
+_The title line of the settings menu (F1), for example "Rengage 0.1.0, game 2.0.0"._
 
 
 

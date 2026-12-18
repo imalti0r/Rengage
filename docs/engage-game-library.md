@@ -4,7 +4,7 @@ Development builds separate the public Windows runtime (`engage.exe`) from
 `engage_game.dll`, which setup builds from the player's Engage 2.0.0 files.
 Alpha.5 downloads still use the earlier single-executable layout.
 
-For a packaged installation, use `Engage-Launcher.exe` in the game folder for
+For a packaged installation, use `Rengage-Launcher.exe` in the game folder for
 Play, settings, mods and Setup / Update. Setup installs its tools in `.launcher/`
 and switches to that installed copy; the original extracted setup folder can
 then be deleted. See [installation and updates](installing-engage.md).

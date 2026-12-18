@@ -1,10 +1,10 @@
-# Engage PC Recomp
+# Rengage
 
 A native Windows port of **Fire Emblem Engage 2.0.0** — no emulator, no Switch required.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**[Download the Windows installer](https://github.com/imalti0r/engage-pc-recomp/releases/latest)** · [Install guide](docs/installing-engage.md) · [Report a bug](https://github.com/imalti0r/engage-pc-recomp/issues/new) · [Build from source](docs/building-engage.md)
+**[Download the Windows installer](https://github.com/imalti0r/Rengage/releases/latest)** · [Install guide](docs/installing-engage.md) · [Report a bug](https://github.com/imalti0r/Rengage/issues/new) · [Build from source](docs/building-engage.md)
 
 ![The launcher: Play Engage, with the display, mods and saves summary](docs/screenshots/launcher.png)
 
@@ -14,7 +14,7 @@ The game's ARM64 code is translated to C and compiled for your PC, so Engage run
 
 **Verified on the real game:** the opening movie, the title screen, the first battle with attack cutscenes, exploration, menus, audio, keyboard and mouse, gamepad, the Chinese localisation, and 4K output with DLSS.
 
-**Still an early alpha.** Later chapters, long sessions and every graphics effect have not been checked. Back up your saves.
+**First official release (0.1.0).** Later chapters, long sessions and every graphics effect have not been checked. Back up your saves.
 
 ## What works
 
@@ -28,12 +28,12 @@ The game's ARM64 code is translated to C and compiled for your PC, so Engage run
 
 ## Installing
 
-1. Download `Engage-Setup-windows.zip` from [Releases](https://github.com/imalti0r/engage-pc-recomp/releases/latest) and extract it, keeping its folders together.
-2. Open **Engage-Launcher.exe** and choose **Setup / Update**.
+1. Download `Rengage-Setup-windows.zip` from [Releases](https://github.com/imalti0r/Rengage/releases/latest) and extract it, keeping its folders together.
+2. Open **Rengage-Launcher.exe** and choose **Setup / Update**.
 3. Select your base game, the **2.0.0** update, your keys and an extracted firmware folder. Both DLCs are optional; a combined cartridge dump (XCI) can replace the first three fields.
 4. Pick an empty install folder with **40 GiB free** and click **Install Engage**.
 
-Setup builds the game on your PC and leaves your dumps untouched. The first build takes 20–60 minutes. Afterwards use the `Engage-Launcher.exe` inside your game folder; keep its `.launcher` folder with the game.
+Setup builds the game on your PC and leaves your dumps untouched. The first build takes 20–60 minutes. Afterwards use the `Rengage-Launcher.exe` inside your game folder; keep its `.launcher` folder with the game.
 
 The game is not included. You need your own base game, 2.0.0 update, keys and firmware.
 
@@ -57,7 +57,7 @@ Settings are in `engage.ini`, logs in `logs/engage.log` next to the executable.
 
 ## Helping out
 
-[Open an issue](https://github.com/imalti0r/engage-pc-recomp/issues/new) with your version, GPU and driver, what you were doing and how to reproduce it. Check logs for personal paths before sharing.
+[Open an issue](https://github.com/imalti0r/Rengage/issues/new) with your version, GPU and driver, what you were doing and how to reproduce it. Check logs for personal paths before sharing.
 
 Please don't upload game files, keys, firmware, saves, extracted assets or generated game code. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

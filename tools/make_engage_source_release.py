@@ -16,9 +16,9 @@ PRIVATE_NAMES = {'config.local.toml', '.env', 'account.uid', 'engage.ini', 'enga
 BINARY_SUFFIXES = {'.exe', '.dll', '.pdb', '.o', '.obj', '.a', '.lib', '.log', '.png', '.jpg', '.jpeg', '.ico', '.webp'}
 # Reviewed launcher/setup screenshots, without game assets or personal paths (docs/screenshots/README.md).
 REVIEWED_SCREENSHOTS = {
-    'docs/screenshots/setup.png': 'a95278e82f476757c9ae1995f6e210a5f2ca61a198643eae59012859222dc62d',
-    'docs/screenshots/launcher.png': 'a29572c230cbfd917b58cd366ddb8298a15f7b3ef8268a4f2ade1541d6bdc642',
-    'docs/screenshots/settings.png': '9bffc6e10d50639fa60ee3f286c8e70fab54a7615e731710178b4f7280442d71',
+    'docs/screenshots/setup.png': 'd2c07697da921308f335911648991d6039b3a01f51dc7eab44e720ca68220b9f',
+    'docs/screenshots/launcher.png': '629cfa3d54404a0769c418a158aeb03036925a6233ac9602ccac8f6bb4b7862e',
+    'docs/screenshots/settings.png': 'ac907a31a7c2bad3f855dc468867ebe44a9de2c3987cf52308887184c3e54cad',
 }
 # Original commissioned launcher illustration/lettering, not extracted game data (art/README.md).
 LAUNCHER_ART = {
@@ -64,11 +64,11 @@ def make_release(ref, out):
     version = dict((name, data) for name, data, _ in files)['VERSION'].decode().strip()
     if not version or any(c not in '0123456789abcdefghijklmnopqrstuvwxyz.-' for c in version):
         raise ValueError('VERSION is not a safe source-prerelease version')
-    if ref.startswith('engage-v') and ref != 'engage-v' + version:
+    if ref.startswith('v') and ref != 'v' + version:
         raise ValueError('Tag and VERSION disagree')
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    filename = f'Engage-PC-Recomp-{version}-source.zip'
+    filename = f'Rengage-{version}-source.zip'
     destination = out / filename
     partial = out / (filename + '.partial')
     if destination.exists() or partial.exists():

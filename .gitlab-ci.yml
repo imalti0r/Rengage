@@ -35,7 +35,7 @@ audit-source-release:
   stage: release
   image: python:3.12
   rules:
-    - if: $CI_COMMIT_TAG =~ /^engage-v/
+    - if: $CI_COMMIT_TAG =~ /^v/
   script:
     - python tools/check_content.py
     - python tools/make_engage_source_release.py --ref "$CI_COMMIT_TAG" --out build/source-release

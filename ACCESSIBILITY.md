@@ -1,6 +1,6 @@
 # Accessibility
 
-We welcome reports about barriers in Engage Setup, the runtime settings menu and
+We welcome reports about barriers in Rengage Setup, the runtime settings menu and
 the project documentation. Accessibility support is still being evaluated.
 
 The port has been tested on Windows 11 with an RTX 4060. Keyboard and gamepad input
@@ -13,7 +13,7 @@ compliance with an accessibility standard. Linux and Steam Deck are also unverif
 The port does not currently provide a documented set of additional in-game
 accessibility features.
 
-To report a barrier, [open an issue](https://github.com/imalti0r/engage-pc-recomp/issues/new).
+To report a barrier, [open an issue](https://github.com/imalti0r/Rengage/issues/new).
 Include the version, affected screen, what you tried, what happened and what would
 help. Mention your input device, display settings or assistive technology when
 relevant. Screenshots are optional; remove private information before sharing.

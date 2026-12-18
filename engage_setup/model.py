@@ -10,7 +10,7 @@ from installer import ini
 TITLE = '0100A6301214E000'
 FIELDS = ('base', 'update', 'keys', 'firmware', 'dlc1', 'dlc2', 'title_keys', 'xci')
 TEXT = {
-    'ui.title': 'Engage Setup',
+    'ui.title': 'Rengage Setup',
     'ui.intro': 'Choose your game files and an install folder. Setup builds Engage on this PC.\n'
                 'A combined cartridge dump (an XCI holding the base game, the 2.0.0 update and the DLC) can go in the '
                 'first field, leaving Base, Update and the DLC fields empty. Files can also be given separately.\n'
@@ -49,7 +49,7 @@ for name in ('dlc1', 'dlc2', 'title_keys', 'xci'):
 
 
 TEXT_ZH = {
-    'ui.title': 'Engage 安装器',
+    'ui.title': 'Rengage 安装器',
     'ui.intro': '选择你的游戏文件和安装文件夹。安装器会在本机构建 Engage。\n'
                 '合并的卡带导出（一个包含本体、2.0.0 更新和 DLC 的 XCI）可以放在第一个输入框，'
                 '本体、更新和 DLC 字段留空即可。也可以分开提供文件。\n'

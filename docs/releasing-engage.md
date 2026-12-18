@@ -25,13 +25,13 @@ From a clean, committed checkout, run this with Python 3.14:
 
 ```powershell
 .venv-py314\Scripts\python.exe tools\make_engage_release.py `
-  --out build\release\Engage-Setup-<version>-windows `
-  --zip build\release\Engage-Setup-<version>-windows.zip
+  --out build\release\Rengage-Setup-<version>-windows `
+  --zip build\release\Rengage-Setup-windows.zip
 ```
 
 The builder checks the bundled Python, the missing-input error path and the setup window. It scans the package for game content, writes an inventory and makes a checksum file. Check the finished ZIP against that inventory too.
 
-The package has one entry point, `Engage-Launcher.exe`, for Play and Setup / Update.
+The package has one entry point, `Rengage-Launcher.exe`, for Play and Setup / Update.
 After a successful installation, Setup copies inventory-listed tools into a
 versioned `.launcher/` package in the game folder, verifies the files and opens
 the installed launcher. The top-level launcher selects that package through
@@ -44,7 +44,7 @@ and `SHA256SUMS`. Merging into `dev` alone does not publish an update. Keep the
 README's published-release links distinct from development-only instructions
 until a new release is actually uploaded and published.
 
-For a public release, merge the reviewed changes from `dev` into `main`, tag that source, and build from it. Upload the checked ZIPs to the project's generic package registry, then create the release with `glab release create <tag> --notes-file <file>` and attach each ZIP as a release link whose file path is its file name, so the README's `/-/releases/<tag>/downloads/<name>` links resolve. GitLab has no draft releases: set the release date in the future (`--released-at`) to keep it hidden as an upcoming release, check the hashes, then move the date to now to publish.
+For a public release, commit the reviewed changes on `main`, tag that source, and build from it. Create the GitHub release with `gh release create <tag> --target <full commit SHA> --title <title> --notes-file <file>`, then upload the checked ZIP and `SHA256SUMS` with `gh release upload <tag> <files> --clobber`. Creating the release with its assets in one call rolls the whole release back when an upload conflicts, and `--target` needs the full commit SHA (a short SHA is rejected). Check the uploaded asset sizes and hashes before calling it published.
 
 ## What to test
 

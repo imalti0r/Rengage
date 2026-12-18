@@ -383,7 +383,7 @@ The actual post-battle transition still needs another player test.
 
 ## Engage branding
 
-The window, settings version label and Windows version details identify Engage PC Recomp.
+The window, settings version label and Windows version details identify Rengage.
 The Windows icon is generated in the ignored build directory from the user's extracted
 `icon.jpg`, with seven sizes from 16 to 256 pixels. Neither the game artwork nor the
 resulting icon is tracked. The Engage build emits its own resource file and retains
@@ -393,8 +393,8 @@ only when the latter does not exist. The existing Run-Engage.cmd launcher still 
 Shared TotK engine source names and environment-variable interfaces remain compatible.
 
 
-Final branding verification showed the live window titled Engage PC Recomp with the
-Engage icon in its title bar and taskbar. The F1 menu showed Engage PC Recomp 0.1.0,
+Final branding verification showed the live window titled Rengage with the
+Engage icon in its title bar and taskbar. The F1 menu showed Rengage 0.1.0,
 game 2.0.0. `audio-branded-final.log` completed 25 seconds with nonzero SDL playback
 samples and no reported shader failures. Audio, Engage filesystem, input/system,
 configuration and runtime self-test probes pass. Full-game and long-session checks

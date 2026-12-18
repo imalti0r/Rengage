@@ -48,7 +48,7 @@ class Launcher:
         self.update_running, self.update_info = False, None
         self.update_install_events = queue.Queue()
         self.update_cancel = None
-        self.state_path = Path(os.environ.get('APPDATA', Path.home())) / 'Engage PC Recomp/launcher.json'
+        self.state_path = Path(os.environ.get('APPDATA', Path.home())) / 'Rengage/launcher.json'
         if not dest:
             from .installed_launcher import installed_game
             dest = installed_game(layout.root)
@@ -72,7 +72,7 @@ class Launcher:
         # The 3D render scale warning borrows the status line; these keep what it replaced.
         self.render_scale_state, self.render_scale_warning, self.status_before_scale = None, None, None
         self.loading_settings = False   # refresh fills the fields; that is not the player typing
-        root.title(tr('Engage PC Recomp'))
+        root.title(tr('Rengage'))
         from .dpi import scaled
         root.geometry('%dx%d' % scaled(root, (1120, 710)))
         root.minsize(*scaled(root, (980, 650)))
@@ -201,7 +201,7 @@ class Launcher:
             return
         self.ui_language = set_language(wanted)
         save_language(wanted)
-        self.root.title(tr('Engage PC Recomp'))
+        self.root.title(tr('Rengage'))
         self.status.set(tr('Language changed.'))
         self.build_window()
 
@@ -588,7 +588,7 @@ class Launcher:
         except (OSError, ValueError) as error:
             self.status.set(str(error))
             return
-        if not messagebox.askyesno(tr('Update Engage PC Recomp'),
+        if not messagebox.askyesno(tr('Update Rengage'),
                 tr('Download and install v') + f'{self.update_info.version}' +
                 tr(' now?\n\nThe launcher will restart, then update your selected game installation. Saves, mods and settings are kept. A game-code rebuild may be needed.'), parent=self.root):
             return
@@ -648,7 +648,7 @@ class Launcher:
         if self.update_cancel and self.update_cancel.is_set():
             raise ValueError('Update cancelled. Your current version is unchanged.')
         activate_update(self.layout.root, target)
-        args = [str(target / 'Engage-Launcher.exe'), '--apply-update']
+        args = [str(target / 'Rengage-Launcher.exe'), '--apply-update']
         if self.dest:
             args += ['--dest', str(self.dest)]
         try:

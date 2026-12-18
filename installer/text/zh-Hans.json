@@ -149,7 +149,7 @@
   "param.input.update": "更新",
   "param.input.keys": "密钥",
   "launcher.title": "Engage 安装器",
-  "launcher.python_missing": "安装器文件不完整：Engage-Setup.exe 旁边的 python 文件夹缺失。请重新解压整个压缩包，并从解压后的文件夹启动 Engage-Setup.exe。",
+  "launcher.python_missing": "安装器文件不完整：Rengage-Launcher.exe 旁边的 python 文件夹缺失。请重新解压整个压缩包，并从解压后的文件夹启动 Rengage-Launcher.exe。",
   "lang.ja": "日语",
   "lang.en-US": "英语（美国）",
   "lang.en-GB": "英语（英国）",

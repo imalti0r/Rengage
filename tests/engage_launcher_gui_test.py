@@ -238,8 +238,8 @@ class LauncherGuiTest(unittest.TestCase):
 
     def test_update_requires_confirmation_and_runs_prepare_off_the_ui_thread(self):
         from engage_setup.updates import Update
-        info = Update('0.1.0-alpha.6', 'https://github.com/imalti0r/engage-pc-recomp/releases/tag/engage-v0.1.0-alpha.6',
-                      'Engage-Setup-0.1.0-alpha.6-windows.zip')
+        info = Update('0.1.0-alpha.6', 'https://github.com/imalti0r/Rengage/releases/tag/v0.1.0-alpha.6',
+                      'Rengage-Setup-windows.zip')
         self.app.update_info = info
         self.app.layout.dev = False
         with patch.object(self.app, 'require_closed_game'), patch('engage_setup.launcher_gui.messagebox.askyesno', return_value=False):

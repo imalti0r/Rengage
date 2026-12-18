@@ -1,6 +1,6 @@
 # Third-party notices
 
-Engage PC Recomp is based on TotK Recomp by Valiantsin Dzerakh at
+Rengage is based on TotK Recomp by Valiantsin Dzerakh at
 `f469c5a7745502357fc1664c04e02522fe92c42a` (MIT). Its source history,
 license and component notices below are retained. References to TotK executables
 or installer layouts below describe the upstream component's integration, not an

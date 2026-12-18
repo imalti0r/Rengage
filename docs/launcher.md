@@ -1,6 +1,6 @@
 # Engage launcher
 
-The setup bundle opens `Engage-Launcher.exe` for both Play and
+The setup bundle opens `Rengage-Launcher.exe` for both Play and
 Setup / Update. Keep the entire bundle together. The
 alpha.5 and earlier setups do not contain this launcher.
 
@@ -18,12 +18,12 @@ When no game is selected, **Set up Engage** offers **Use existing install**
 (a folder containing `engage.exe` and `romfs-index.bin`) or **Set up from my game
 files**. **Settings → Choose game folder** can switch installations later.
 The installer opens in its own window and retains its existing input validation,
-progress, recovery and update behavior. Packaged Setup installs `Engage-Launcher.exe`
+progress, recovery and update behavior. Packaged Setup installs `Rengage-Launcher.exe`
 beside the game and keeps the launcher, Python, extractor and rebuild tools in
 `.launcher/` inside the game folder. Once these files are verified, Setup opens
 the installed launcher and closes the original launcher/setup windows. The
 completion message explains that the original extracted setup folder can be
-deleted. Use the game folder's `Engage-Launcher.exe` for Play, settings, mods and
+deleted. Use the game folder's `Rengage-Launcher.exe` for Play, settings, mods and
 Setup / Update. Keep `.launcher/` with the game; source checkouts remain in place.
 
 ![Setup form with required files and optional extras](screenshots/setup.png)
@@ -57,7 +57,7 @@ asks for the required files. Saves, mods and settings are retained by that pipel
 Updates from source checkouts remain a Git operation.
 
 For an installed launcher, these versioned tool packages remain inside the game
-folder's `.launcher/`. The game folder's `Engage-Launcher.exe` selects the active
+folder's `.launcher/`. The game folder's `Rengage-Launcher.exe` selects the active
 package. Setup verifies the new installed copy before switching to it, so the
 original download/extracted setup folder is no longer needed afterward. Keep the
 installed tool folders; deleting `.launcher/` breaks the installed launcher.
@@ -84,7 +84,7 @@ bilinear is, exactly as the in-game tab shows them. More controls remain
 available with F1 in-game.
 
 The launcher's own interface language is picked with the button at the bottom of the left rail (**English** / **简体中文**). It is
-remembered per user in `%APPDATA%\Engage PC Recomp\launcher.json` and is separate from the game's language setting:
+remembered per user in `%APPDATA%\Rengage\launcher.json` and is separate from the game's language setting:
 a player may read the launcher in Chinese and play the game in English. The first start follows the Windows language.
 
 Save loading happens in the game's title menu. **Open folder** opens

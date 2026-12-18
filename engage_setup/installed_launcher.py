@@ -32,7 +32,7 @@ def install_launcher(root, dest):
         if not source.resolve().is_relative_to(root):
             raise ValueError('Launcher package contains a file outside its folder.')
         files.append((name, entry['size'], entry['sha256']))
-    required = {'Engage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe', 'engage_setup/gui.py', 'VERSION'}
+    required = {'Rengage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe', 'engage_setup/gui.py', 'VERSION'}
     if not required.issubset(name for name, _, _ in files):
         raise ValueError('Launcher package is incomplete. Extract the entire setup ZIP and retry.')
     store = dest / '.launcher'
@@ -67,9 +67,9 @@ def install_launcher(root, dest):
             pending.rename(target)
             pending = None
         # Versioned packages avoid replacing the Python files used by a running launcher.
-        entry = dest / 'Engage-Launcher.exe.new'
-        shutil.copy2(target / 'Engage-Launcher.exe', entry)
-        os.replace(entry, dest / 'Engage-Launcher.exe')
+        entry = dest / 'Rengage-Launcher.exe.new'
+        shutil.copy2(target / 'Rengage-Launcher.exe', entry)
+        os.replace(entry, dest / 'Rengage-Launcher.exe')
         marker = dest / 'launcher-current.txt.new'
         marker.write_text(identity, encoding='ascii')
         os.replace(marker, dest / 'launcher-current.txt')
@@ -81,4 +81,4 @@ def install_launcher(root, dest):
 
 def open_installed(dest):
     dest = Path(dest).resolve()
-    return subprocess.Popen([str(dest / 'Engage-Launcher.exe'), '--dest', str(dest), '--setup-complete'], cwd=dest)
+    return subprocess.Popen([str(dest / 'Rengage-Launcher.exe'), '--dest', str(dest), '--setup-complete'], cwd=dest)

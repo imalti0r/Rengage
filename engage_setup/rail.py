@@ -126,7 +126,7 @@ def serif_file():
 
 
 def wordmark_image(text, color, box, tracking):
-    """The ENGAGE wordmark as an image, set in a display serif and scaled to `box`.
+    """The RENGAGE wordmark as an image, set in a display serif and scaled to `box`.
 
     The artwork's face is taller and narrower than any stock serif, so the text is rendered large
     and scaled to the design's width and height: it keeps its thick and thin strokes and fills the
@@ -329,7 +329,7 @@ class Rail(tk.Frame):
         return label
 
     def draw_brand(self, event=None):
-        """The ornamental diamond, the ENGAGE wordmark and the flanked PC RECOMP line, centred."""
+        """The ornamental diamond, the RENGAGE wordmark and the flanked PC RECOMP line, centred."""
         width = event.width if event is not None else self.brand.winfo_width()
         if width < self.px(60):
             return
@@ -345,8 +345,8 @@ class Rail(tk.Frame):
                            center - inner, middle, outline=GOLD, fill=RAIL, width=self.px(1))
         art.create_oval(center - self.px(1), middle - self.px(1), center + self.px(1), middle + self.px(1),
                         fill=GOLD, outline='')
-        # ENGAGE fills the wordmark's own width and height, so the rule below it never moves
-        self.wordmark = wordmark_image('ENGAGE', INK, (width - self.px(56), self.px(24)), self.px(1))
+        # RENGAGE fills the wordmark's own width and height, so the rule below it never moves
+        self.wordmark = wordmark_image('RENGAGE', INK, (width - self.px(56), self.px(24)), self.px(1))
         if self.wordmark is not None:
             art.create_image(center, middle + self.px(40), image=self.wordmark, anchor='center')
         self.tracked(center, middle + self.px(66), 'PC RECOMP', serif(9), '#ddd8c6', self.px(4),

@@ -22,8 +22,8 @@ ZH = {
     'Saves': '存档',
     'Settings': '设置',
     'Setup / Update': '安装 / 更新',
-    'Engage PC Recomp': '火焰纹章 Engage PC 移植版',
-    'ENGAGE': 'ENGAGE',
+    'Rengage': 'Rengage',
+    'RENGAGE': 'RENGAGE',
     'PC RECOMP': 'PC 移植版',
     # home
     'Ready to play': '就绪',
@@ -161,7 +161,7 @@ ZH = {
     'Download and install v': '现在下载并安装 v',
     ' now?\n\nThe launcher will restart, then update your selected game installation. Saves, mods and settings are kept. A game-code rebuild may be needed.':
         ' 吗？\n\n启动器会重启，然后更新你选定的游戏安装。存档、模组和设置都会保留，可能需要重新编译游戏代码。',
-    'Update Engage PC Recomp': '更新 火焰纹章 Engage PC 移植版',
+    'Update Rengage': '更新 Rengage',
     'Launcher updated. Choose an existing game folder or set up Engage.': '启动器已更新。请选择游戏文件夹或安装 Engage。',
     'Launcher updated. Close the running game, then select Setup / Update.': '启动器已更新。请关闭游戏后选择「安装 / 更新」。',
     'Launcher updated. Select the files Setup needs to finish updating your game.':
@@ -220,7 +220,7 @@ ZH = {
 
 # Where the launcher remembers its own interface language (separate from the game's language setting).
 def state_path():
-    return Path(os.environ.get('APPDATA', Path.home())) / 'Engage PC Recomp/launcher.json'
+    return Path(os.environ.get('APPDATA', Path.home())) / 'Rengage/launcher.json'
 
 
 def load_language():

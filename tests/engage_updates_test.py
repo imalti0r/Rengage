@@ -16,11 +16,11 @@ from engage_setup.updates import (Cancelled, activate_update, check_for_update,
 
 
 def release(version, ready=True, upcoming=False, github=False):
-    name = f'Engage-Setup-{version}-windows.zip'
+    name = f'Rengage-Setup-{version}-windows.zip'
     if github:
-        return {'tag_name': 'engage-v' + version, 'draft': upcoming,
+        return {'tag_name': 'v' + version, 'draft': upcoming,
                 'assets': [{'name': name, 'browser_download_url': f'https://github.com/x/y/releases/download/t/{name}'}] if ready else []}
-    return {'tag_name': 'engage-v' + version, 'upcoming_release': upcoming,
+    return {'tag_name': 'v' + version, 'upcoming_release': upcoming,
             'assets': {'links': [{'name': name}] if ready else []}}
 
 
@@ -37,16 +37,19 @@ class UpdateTest(unittest.TestCase):
             release('1.0.0', ready=False), release('2.0.0', upcoming=True),
             {'tag_name': 'https://elsewhere.example/evil'}]))
         update = select_update('0.1.0-alpha.5', [release('0.1.0-alpha.6')])
-        self.assertEqual(update.page_url, 'https://github.com/imalti0r/engage-pc-recomp/releases/tag/engage-v0.1.0-alpha.6')
+        self.assertEqual(update.page_url, 'https://github.com/imalti0r/Rengage/releases/tag/v0.1.0-alpha.6')
 
     def test_github_release_shape_and_plain_asset_name(self):
         # GitHub returns assets as a list and the releases here name the ZIP without a version.
         update = select_update('0.1.0-alpha.12', [release('0.1.0-alpha.13', github=True)])
         self.assertEqual(update.version, '0.1.0-alpha.13')
-        self.assertEqual(update.file_name, 'Engage-Setup-0.1.0-alpha.13-windows.zip')
-        plain = {'tag_name': 'engage-v0.1.0-alpha.13',
-                 'assets': [{'name': 'Engage-Setup-windows.zip', 'browser_download_url': 'https://github.com/x/y/releases/download/t/z.zip'}]}
-        self.assertEqual(select_update('0.1.0-alpha.12', [plain]).file_name, 'Engage-Setup-windows.zip')
+        self.assertEqual(update.file_name, 'Rengage-Setup-0.1.0-alpha.13-windows.zip')
+        plain = {'tag_name': 'v0.1.0',
+                 'assets': [{'name': 'Rengage-Setup-windows.zip', 'browser_download_url': 'https://github.com/x/y/releases/download/t/z.zip'}]}
+        stable = select_update('0.1.0-alpha.16', [plain])
+        self.assertEqual(stable.version, '0.1.0')
+        self.assertEqual(stable.file_name, 'Rengage-Setup-windows.zip')
+        self.assertEqual(stable.page_url, 'https://github.com/imalti0r/Rengage/releases/tag/v0.1.0')
         # A draft release is not offered.
         self.assertIsNone(select_update('0.1.0-alpha.12', [release('0.1.0-alpha.13', upcoming=True, github=True)]))
 
@@ -63,7 +66,7 @@ class UpdateTest(unittest.TestCase):
     def archive(self, extra=None):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, 'w') as archive:
-            files = {'VERSION': b'0.1.0-alpha.6', 'Engage-Launcher.exe': b'synthetic launcher',
+            files = {'VERSION': b'0.1.0-alpha.6', 'Rengage-Launcher.exe': b'synthetic launcher',
                      'python/python.exe': b'synthetic python', 'python/pythonw.exe': b'synthetic pythonw',
                      'engage_setup/gui.py': b'# synthetic source'}
             for name, data in files.items():
@@ -93,9 +96,9 @@ class UpdateTest(unittest.TestCase):
                 target = prepare_update(info, root, lambda *_: None, threading.Event())
             self.assertFalse((root / 'launcher-update.json').exists())
             activate_update(root, target)
-            self.assertEqual(redirect_target(root), target / 'Engage-Launcher.exe')
+            self.assertEqual(redirect_target(root), target / 'Rengage-Launcher.exe')
             self.assertEqual((root / 'keep.txt').read_bytes(), b'old files and user data')
-            (target / 'Engage-Launcher.exe').write_bytes(b'tampered')
+            (target / 'Rengage-Launcher.exe').write_bytes(b'tampered')
             self.assertIsNone(redirect_target(root))
 
     def test_corrupt_or_unsafe_update_never_activates(self):

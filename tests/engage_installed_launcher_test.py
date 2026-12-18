@@ -40,10 +40,10 @@ class InstalledLauncherTest(unittest.TestCase):
             self.assertNotIn('"result": "ok"', output.getvalue())
             pipeline.run()
             self.assertIn('"result": "ok"', output.getvalue())
-            self.assertTrue((dest / 'Engage-Launcher.exe').is_file())
+            self.assertTrue((dest / 'Rengage-Launcher.exe').is_file())
 
     def package(self, root, version='first'):
-        for name in ('Engage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe',
+        for name in ('Rengage-Launcher.exe', 'python/python.exe', 'python/pythonw.exe',
                      'engage_setup/gui.py', 'VERSION', 'llvm/bin/clang.exe', 'bin/nx_extract/nx_extract.exe'):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -115,7 +115,7 @@ class InstalledLauncherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch('engage_setup.installed_launcher.subprocess.Popen') as start:
             dest = Path(temp).resolve()
             open_installed(dest)
-            start.assert_called_once_with([str(dest / 'Engage-Launcher.exe'), '--dest', str(dest), '--setup-complete'], cwd=dest)
+            start.assert_called_once_with([str(dest / 'Rengage-Launcher.exe'), '--dest', str(dest), '--setup-complete'], cwd=dest)
 
 
 if __name__ == '__main__':

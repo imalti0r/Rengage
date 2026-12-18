@@ -44,7 +44,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR arguments, int
     CloseHandle(pi.hProcess);
     return 0;
 fail:
-    MessageBoxW(NULL, L"Extract the entire setup ZIP, keeping its files together, then run Engage-Launcher.exe again.",
-                L"Engage PC Recomp", MB_OK | MB_ICONERROR);
+    MessageBoxW(NULL, L"Extract the entire setup ZIP, keeping its files together, then run Rengage-Launcher.exe again.",
+                L"Rengage", MB_OK | MB_ICONERROR);
     return 1;
 }

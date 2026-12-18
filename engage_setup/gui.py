@@ -864,7 +864,7 @@ class App(BaseApp):
             open_installed(self.model.dest)
         except OSError as error:
             messagebox.showerror('Launcher could not start',
-                'Setup finished. Open Engage-Launcher.exe in your game folder.\n\n' + str(error), parent=self.root)
+                'Setup finished. Open Rengage-Launcher.exe in your game folder.\n\n' + str(error), parent=self.root)
             return
         getattr(self, 'on_installed', self.root.destroy)()
 
@@ -991,9 +991,9 @@ def main():
             app = Launcher(root, paths, args.dest, remember=not args.selftest, apply_update=args.apply_update)
             if args.setup_complete and not args.selftest:
                 message = ('Setup is complete. You can delete the original extracted setup folder.\n\n'
-                           'From now on, open Engage-Launcher.exe in your game folder to play, change settings or run Setup / Update.\n\n'
+                           'From now on, open Rengage-Launcher.exe in your game folder to play, change settings or run Setup / Update.\n\n'
                            f'Game folder: {app.dest}')
-                app.status.set('Setup complete. Use Engage-Launcher.exe in your game folder. The original extracted setup folder can be deleted.')
+                app.status.set('Setup complete. Use Rengage-Launcher.exe in your game folder. The original extracted setup folder can be deleted.')
                 root.after_idle(lambda: messagebox.showinfo('Setup complete', message, parent=root))
         except (ImportError, OSError, RuntimeError) as error:
             messagebox.showerror('Launcher could not start',

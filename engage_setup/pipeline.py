@@ -422,7 +422,7 @@ def main():
         parser.add_argument('--' + name.replace('_', '-'), default='en-US' if name == 'lang' else '')
     parser.add_argument('--root', type=Path)
     args = parser.parse_args()
-    report = Reporter(log_path=Path(tempfile.gettempdir()) / 'Engage-Setup' / f'setup-{os.getpid()}.log')
+    report = Reporter(log_path=Path(tempfile.gettempdir()) / 'Rengage-Setup' / f'setup-{os.getpid()}.log')
     report.catalog.update(Catalog().texts)
     pipeline = Pipeline(Form(**{n: getattr(args, n) for n in (*FIELDS, 'dest', 'lang')}), layout(args.root), report)
     try:

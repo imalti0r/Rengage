@@ -303,7 +303,7 @@ static void window_main(void *arg) {
     WNDCLASSEXW wc = {.cbSize = sizeof wc, .lpfnWndProc = wnd_proc, .hInstance = inst,
                       .hIcon = window_icon(inst, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)),
                       .hIconSm = window_icon(inst, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)),
-                      .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = RT_ENGAGE ? L"EngagePCRecompWindow" : L"TotKRecompWindow"};
+                      .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = RT_ENGAGE ? L"RengageWindow" : L"TotKRecompWindow"};
     RegisterClassExW(&wc);
     int cw, ch, ow, oh;
     cfg_window_size(&cw, &ch);
@@ -314,7 +314,7 @@ static void window_main(void *arg) {
     int background = g_background = cfg_get("TOTK_BACKGROUND_WINDOW") && atoi(cfg_get("TOTK_BACKGROUND_WINDOW"));
     const char *front = cfg_get("TOTK_LAUNCH_FOREGROUND");
     int foreground = RT_ENGAGE && !background && front && atoi(front);
-    g_hwnd = CreateWindowExW(0, wc.lpszClassName, RT_ENGAGE ? L"Engage PC Recomp" : L"TotK Recomp", WND_STYLE, CW_USEDEFAULT, CW_USEDEFAULT, ow, oh, NULL,
+    g_hwnd = CreateWindowExW(0, wc.lpszClassName, RT_ENGAGE ? L"Rengage" : L"TotK Recomp", WND_STYLE, CW_USEDEFAULT, CW_USEDEFAULT, ow, oh, NULL,
                              NULL, inst, NULL);
     if (!g_hwnd) {
         rt_log("gfx: CreateWindowEx failed (%lu)", GetLastError());

@@ -153,8 +153,8 @@ def build(out, channel='dev'):
     work.mkdir(exist_ok=True)
     (work / 'launcher.rc').write_text(f'1 ICON "{(out / "runtime/engage-setup.ico").as_posix()}"\n1 24 "{(ROOT / "runtime/totk.manifest").as_posix()}"\n')
     upstream.run([out / 'llvm/bin/llvm-windres.exe', work / 'launcher.rc', '-O', 'coff', '-o', work / 'launcher.o'])
-    upstream.run([clang, '-O2', '-mwindows', '-municode', ROOT / 'engage_setup/launcher_win.c', work / 'launcher.o', '-o', out / 'Engage-Launcher.exe'])
-    (out / 'Engage-Setup.exe').unlink(missing_ok=True)
+    upstream.run([clang, '-O2', '-mwindows', '-municode', ROOT / 'engage_setup/launcher_win.c', work / 'launcher.o', '-o', out / 'Rengage-Launcher.exe'])
+    (out / 'Rengage-Setup.exe').unlink(missing_ok=True)
     runtime_build = ROOT / 'build/release/engage-public-runtime'
     upstream.run([out / 'python/python.exe', '-I', out / 'tools/build_engage.py', '--runtime-only',
                   '--out', runtime_build, '--runtime', out / 'runtime', '--toolchain', out / 'llvm',
@@ -163,8 +163,8 @@ def build(out, channel='dev'):
         shutil.copy2(runtime_build / name, binary / name)
     upstream.run([binary / 'engage.exe', '--probe-menu-font'], env=upstream.clean_env(depsbin))
     licenses(out)
-    (out / 'START-HERE.txt').write_text('Engage PC Recomp — experimental setup\n\n'
-        '1. Extract this entire ZIP into a folder.\n2. Run Engage-Launcher.exe and choose Setup / Update.\n'
+    (out / 'START-HERE.txt').write_text('Rengage — setup\n\n'
+        '1. Extract this entire ZIP into a folder.\n2. Run Rengage-Launcher.exe and choose Setup / Update.\n'
         '3. Choose your own base game, update 2.0.0, prod.keys and extracted firmware folder.\n'
         '4. Optionally add either DLC package and title.keys, then choose a separate install folder.\n'
         '5. Select Install. When it finishes, Setup switches to the launcher in your game folder.\n'
@@ -174,7 +174,7 @@ def build(out, channel='dev'):
         'Setup builds engage_game.dll locally and uses the included public runtime. No game files or keys are included.\n'
         'First install may take 20–60 minutes. Shaders cache during play.\n'
         'Keep your original dumps. Saves/settings are in your chosen install folder.\n'
-        'Help: https://github.com/imalti0r/engage-pc-recomp\n', encoding='utf-8')
+        'Help: https://github.com/imalti0r/Rengage\n', encoding='utf-8')
     upstream.run([out / 'python/python.exe', '-I', '-m', 'engage_setup', '--help'], env=upstream.clean_env())
     with tempfile.TemporaryDirectory(prefix='engage-no-input-') as temp:
         dest = Path(temp) / 'install'
@@ -218,7 +218,7 @@ def main():
         with zipfile.ZipFile(args.zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for file in sorted(out.rglob('*')):
                 if file.is_file() and '__pycache__' not in file.parts:
-                    archive.write(file, Path('Engage-Setup-' + (out / 'VERSION').read_text().strip() + '-windows') / file.relative_to(out))
+                    archive.write(file, Path('Rengage-Setup-' + (out / 'VERSION').read_text().strip() + '-windows') / file.relative_to(out))
         checksum = upstream.sha256_file(args.zip)
         (args.zip.parent / 'SHA256SUMS').write_text(f'{checksum}  {args.zip.name}\n', encoding='utf-8')
         print('SHA256', checksum, args.zip.name)

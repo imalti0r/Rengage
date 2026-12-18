@@ -1,4 +1,4 @@
-# Building Engage PC Recomp
+# Building Rengage
 
 These instructions are for building the Windows port yourself. If you just want to play, use the [setup guide](installing-engage.md).
 
