@@ -78,6 +78,11 @@ Inside your install folder:
 
 Setup leaves existing profiles and settings alone. The first time you see an effect, the game may pause while it builds shaders. Save/load, progress after the first battle and long sessions still need testing. See [what's working](../README.md#whats-working) for the current status.
 
+For NVIDIA DLSS, open **Settings → Download DLSS files** in the launcher: it
+downloads the official Streamline 2.14.16 SDK (about 263 MiB) from NVIDIA's
+GitHub release and places its runtime DLLs in `upscalers\streamline`. DLSS
+requires an RTX card.
+
 The **Saves** page can open your save folder or create a backup ZIP while the game
 is closed. Loading a save happens in the game's title menu. Backup creation does
 not restore or overwrite saves.

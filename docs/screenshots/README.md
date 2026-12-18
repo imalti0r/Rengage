@@ -3,7 +3,7 @@
 | File | What it shows |
 | --- | --- |
 | `launcher.png` | The launcher's Play page with an installation selected: the navigation rail, the display summary, the mods count and the save buttons. |
-| `settings.png` | The launcher's settings page: window mode, window size, presentation, DLSS mode, upscaler, button prompts and the rest. |
+| `settings.png` | The launcher's settings page: window mode, window size, presentation, DLSS mode, upscaler, button prompts and the DLSS files download row. |
 | `setup.png` | The empty setup form. |
 
 The launcher pictures are rendered by `build/launcher_shots.py`, which builds the real launcher window at 1120x710 and

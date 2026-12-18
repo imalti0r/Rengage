@@ -83,6 +83,14 @@ appears only while DLSS is the upscaler, and FSR sharpness only while FSR or
 bilinear is, exactly as the in-game tab shows them. More controls remain
 available with F1 in-game.
 
+**Download DLSS files** below the settings rows fetches NVIDIA's official Streamline
+SDK release (2.14.16, about 263 MiB) from NVIDIA's GitHub repository, checks the
+archive's SHA-256 and copies only the five runtime DLLs (`sl.interposer.dll`,
+`sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll`, `NvLowLatencyVk.dll`) and their
+licence texts into `upscalers\streamline` beside `engage.exe`. Rengage does not
+bundle NVIDIA's DLLs. The download runs in the background with a progress line
+and can be cancelled; existing DLSS files are replaced. DLSS needs an RTX card.
+
 The launcher's own interface language is picked with the button at the bottom of the left rail (**English** / **简体中文**). It is
 remembered per user in `%APPDATA%\Rengage\launcher.json` and is separate from the game's language setting:
 a player may read the launcher in Chinese and play the game in English. The first start follows the Windows language.

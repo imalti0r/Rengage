@@ -13,7 +13,7 @@ import zipfile
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
-from . import launcher as ops
+from . import dlss, launcher as ops
 from .i18n import LANGUAGES, load_language, save_language, set_language, tr
 
 BG, PANEL, INK, MUTED, GOLD = '#091426', '#101f35', '#eee9dd', '#a4afc0', '#ecc254'
@@ -48,6 +48,8 @@ class Launcher:
         self.update_running, self.update_info = False, None
         self.update_install_events = queue.Queue()
         self.update_cancel = None
+        self.dlss_busy, self.dlss_cancel = False, None
+        self.dlss_events = queue.Queue()
         self.state_path = Path(os.environ.get('APPDATA', Path.home())) / 'Rengage/launcher.json'
         if not dest:
             from .installed_launcher import installed_game
@@ -153,7 +155,7 @@ class Launcher:
         self.pages = {}
         for key, title in [('play', tr('Play')), ('mods', tr('Mods')), ('saves', tr('Saves')),
                            ('settings', tr('Settings'))]:
-            self.pages[key] = ttk.Frame(content, padding=0 if key == 'play' else (self.px(28), self.px(22)))
+            self.pages[key] = ttk.Frame(content, padding=0 if key == 'play' else (self.px(28), self.px(18)))
         self.build_play()
         self.build_settings()
         self.build_mods()
@@ -223,7 +225,7 @@ class Launcher:
     def heading(self, page, title, description):
         ttk.Label(page, text=tr(title), style='LauncherHeading.TLabel').pack(anchor='w')
         ttk.Label(page, text=tr(description), style='Muted.TLabel', wraplength=self.px(620)).pack(anchor='w',
-                                                                                       pady=(self.px(8), self.px(18)))
+                                                                                       pady=(self.px(4), self.px(8)))
 
     def build_play(self):
         page = self.pages['play']
@@ -270,9 +272,9 @@ class Launcher:
         # a row appears and disappears with the upscaler, so the grid is laid out again whenever that changes
         self.setting_vars['upscaler'].trace_add('write', lambda *_: self.layout_settings(self.current_settings()))
         self.save_settings_button = ttk.Button(page, text=tr('Save settings'), command=self.save_settings)
-        self.save_settings_button.pack(anchor='w', pady=(self.px(16), 0))
+        self.save_settings_button.pack(anchor='w', pady=(self.px(10), 0))
         install = ttk.Frame(page)
-        install.pack(fill='x', pady=(self.px(22), 0))
+        install.pack(fill='x', pady=(self.px(12), 0))
         self.choose_button = ttk.Button(install, text=tr('Choose game folder'), command=self.choose)
         self.choose_button.pack(side='left')
         self.refresh_button = ttk.Button(install, text=tr('Refresh'), command=self.refresh)
@@ -280,7 +282,21 @@ class Launcher:
         self.check_updates_button = ttk.Button(install, text=tr('Check for updates'), command=lambda: self.check_updates(True))
         self.check_updates_button.pack(side='left')
         ttk.Label(page, textvariable=self.location, style='Muted.TLabel', wraplength=self.px(620)).pack(anchor='w',
-                                                                                             pady=(self.px(10), 0))
+                                                                                             pady=(self.px(6), 0))
+        ttk.Separator(page).pack(fill='x', pady=(self.px(8), self.px(6)))
+        dlss_section = ttk.Frame(page)
+        dlss_section.pack(fill='x')
+        dlss_text = ttk.Frame(dlss_section)
+        dlss_text.pack(side='left', fill='x', expand=True)
+        ttk.Label(dlss_text, text=tr('NVIDIA DLSS files'), style='SummaryHeading.TLabel').pack(anchor='w')
+        self.dlss_note = tk.StringVar()
+        ttk.Label(dlss_text, textvariable=self.dlss_note, style='Muted.TLabel', wraplength=self.px(500),
+                  justify='left').pack(anchor='w', pady=(self.px(2), 0))
+        dlss_actions = ttk.Frame(dlss_section)
+        dlss_actions.pack(side='right', anchor='center', padx=(self.px(10), 0))
+        self.dlss_button = ttk.Button(dlss_actions, text=tr('Download DLSS files'), command=self.install_dlss)
+        self.dlss_button.pack(side='left')
+        self.dlss_cancel_button = ttk.Button(dlss_actions, text=tr('Cancel'), command=self.cancel_dlss)
 
     def combo_width(self, labels):
         """The `width` in characters a combobox needs for its longest label, so no entry is clipped."""
@@ -334,7 +350,7 @@ class Launcher:
             self.setting_rows[key].grid_forget()
         for row, key in enumerate(shown):
             self.setting_rows[key].grid(row=row // 3, column=row % 3, sticky='ew',
-                                        padx=(0, self.px(18)) if row % 3 < 2 else 0, pady=(0, self.px(10)))
+                                        padx=(0, self.px(18)) if row % 3 < 2 else 0, pady=(0, self.px(6)))
 
     def build_mods(self):
         page = self.pages['mods']
@@ -493,7 +509,63 @@ class Launcher:
         self.location.set(str(self.dest) if self.dest else tr('No game folder selected'))
         self.home.set_location(str(self.dest) if self.dest else tr('No game folder selected'))
         self.home.set_summary(self.settings_loaded, list(self.mod_rows.values()))
+        self.refresh_dlss()
         self.update_states()
+
+    def refresh_dlss(self):
+        """Describe the DLSS runtime state in the selected installation and label the action."""
+        if self.dlss_busy:
+            if not self.dlss_note.get():
+                self.dlss_note.set(tr('Downloading DLSS files…'))
+            return
+        if not self.installed():
+            self.dlss_note.set(tr('Choose an installed game folder to manage its DLSS files.'))
+            self.dlss_button.configure(text=tr('Download DLSS files'))
+            return
+        if dlss.missing_files(self.dest):
+            self.dlss_note.set(tr('Not installed. Download the NVIDIA Streamline {version} SDK to add its DLLs '
+                                  'to upscalers\\streamline.').format(version=dlss.SDK_VERSION))
+            self.dlss_button.configure(text=tr('Download DLSS files'))
+        else:
+            self.dlss_note.set(tr('Installed in upscalers\\streamline.'))
+            self.dlss_button.configure(text=tr('Reinstall DLSS files'))
+
+    def install_dlss(self):
+        if self.busy:
+            return
+        try:
+            self.require_idle()
+        except (OSError, ValueError) as error:
+            self.status.set(str(error))
+            return
+        prompt = tr('Download the NVIDIA Streamline {version} SDK (about {size} MiB) from NVIDIA\'s GitHub '
+                    'release and place its DLLs in upscalers\\streamline?\n\nThe DLLs are not included with '
+                    'Rengage. Existing DLSS files are replaced.').format(version=dlss.SDK_VERSION,
+                                                                         size=dlss.SDK_SIZE_MIB)
+        if not messagebox.askyesno(tr('Download DLSS files'), prompt, parent=self.root):
+            return
+        self.busy = True
+        self.dlss_busy = True
+        self.dlss_cancel = threading.Event()
+        self.dlss_note.set(tr('Preparing DLSS download…'))
+        self.status.set(tr('Preparing DLSS download…'))
+        self.update_states()
+        def report(done, total, phase):
+            self.dlss_events.put(('progress', (done, total, phase)))
+        def work():
+            try:
+                target = dlss.download(self.dest, report, self.dlss_cancel)
+                self.dlss_events.put(('done', str(target)))
+            except dlss.Cancelled:
+                self.dlss_events.put(('cancelled', ''))
+            except Exception as error:
+                self.dlss_events.put(('error', str(error)))
+        threading.Thread(target=work, daemon=False).start()
+
+    def cancel_dlss(self):
+        if self.dlss_busy and self.dlss_cancel is not None:
+            self.dlss_cancel.set()
+            self.status.set(tr('Cancelling DLSS download…'))
 
     def refresh_icon(self):
         if os.name != 'nt':
@@ -530,6 +602,18 @@ class Launcher:
             widget.configure(state='normal' if ready and not self.busy else 'disabled')
         for widget in (self.choose_button, self.setup_button, self.refresh_button):
             widget.configure(state='disabled' if running or self.busy else 'normal')
+        if self.dlss_busy:
+            # A busy download swaps its disabled action for Cancel, so the row stays narrow at the minimum window size.
+            if self.dlss_button.winfo_manager():
+                self.dlss_button.pack_forget()
+            if not self.dlss_cancel_button.winfo_manager():
+                self.dlss_cancel_button.pack(side='left')
+        else:
+            if self.dlss_cancel_button.winfo_manager():
+                self.dlss_cancel_button.pack_forget()
+            if not self.dlss_button.winfo_manager():
+                self.dlss_button.pack(side='left')
+            self.dlss_button.configure(state='normal' if idle else 'disabled')
         selection = self.mods.selection()
         if not selection or self.mod_rows[selection[0]].problem:
             self.toggle_button.configure(state='disabled')
@@ -829,6 +913,28 @@ class Launcher:
                 self.busy = False
                 self.refresh()
                 self.status.set((tr('Finished: ') if ok else tr('Could not finish: ')) + message)
+        except queue.Empty:
+            pass
+        try:
+            while True:
+                kind, value = self.dlss_events.get_nowait()
+                if kind == 'progress':
+                    done, total, phase = value
+                    text = tr(phase) + (f' {done * 100 // total}%' if total else '')
+                    self.dlss_note.set(text)
+                    self.status.set(text)
+                    continue
+                self.dlss_busy = False
+                self.busy = False
+                self.dlss_cancel = None
+                if kind == 'done':
+                    self.status.set(tr('DLSS files installed in upscalers\\streamline.'))
+                elif kind == 'cancelled':
+                    self.status.set(tr('DLSS download cancelled.'))
+                else:
+                    self.status.set(tr('Could not download DLSS files: ') + str(value))
+                self.refresh_dlss()
+                self.update_states()
         except queue.Empty:
             pass
         if self.wizard_app and not self.wizard.winfo_exists():

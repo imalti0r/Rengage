@@ -19,7 +19,7 @@ The game's ARM64 code is translated to C and compiled for your PC, so Engage run
 ## What works
 
 - **Keyboard and mouse**, with the game's own button prompts redrawn as PC keys — white prompts on the field, blue prompts in the menus. Set **F1 → Controls → Button prompts** to follow your input device.
-- **NVIDIA DLSS** at DLAA, Quality, Balanced, Performance and Ultra Performance, plus FSR 1 and bilinear scaling. The performance overlay reports the resolution you chose, the real 3D render size and the DLSS mode with its ratio.
+- **NVIDIA DLSS** at DLAA, Quality, Balanced, Performance and Ultra Performance, plus FSR 1 and bilinear scaling. The performance overlay reports the resolution you chose, the real 3D render size and the DLSS mode with its ratio. NVIDIA's Streamline DLLs are not bundled: **Settings → Download DLSS files** fetches them into `upscalers\streamline` for you.
 - **Resolution up to 4K**, with a 3D render scale from 25 % to 200 % typed by hand.
 - **RomFS mods**, save backups, and a launcher that checks for its own updates.
 - **Interface in English and 简体中文** — the launcher and the in-game settings menu both switch language.

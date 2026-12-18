@@ -18,7 +18,7 @@ BINARY_SUFFIXES = {'.exe', '.dll', '.pdb', '.o', '.obj', '.a', '.lib', '.log', '
 REVIEWED_SCREENSHOTS = {
     'docs/screenshots/setup.png': 'd2c07697da921308f335911648991d6039b3a01f51dc7eab44e720ca68220b9f',
     'docs/screenshots/launcher.png': '629cfa3d54404a0769c418a158aeb03036925a6233ac9602ccac8f6bb4b7862e',
-    'docs/screenshots/settings.png': 'ac907a31a7c2bad3f855dc468867ebe44a9de2c3987cf52308887184c3e54cad',
+    'docs/screenshots/settings.png': '5f4ea3a52f35bcfb3e8a47ea6f31320d33d1e2a3e404679839263840b0b0134e',
 }
 # Original commissioned launcher illustration/lettering, not extracted game data (art/README.md).
 LAUNCHER_ART = {

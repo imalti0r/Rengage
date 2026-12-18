@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -151,6 +152,68 @@ class LauncherGuiTest(unittest.TestCase):
         self.assertIn('3D render scale must be', self.app.status.get())
         self.app.setting_vars['render_scale'].set('100')
         self.assertEqual(self.app.status.get(), 'kept through the load')
+
+    def test_dlss_button_requires_an_installed_game_folder(self):
+        self.app.dest = None
+        self.app.refresh()
+        self.assertIn('Choose an installed game folder', self.app.dlss_note.get())
+        self.assertEqual(str(self.app.dlss_button['state']), 'disabled')
+
+    def test_dlss_download_installs_files_and_updates_state(self):
+        from engage_setup import dlss
+        self.assertTrue(dlss.missing_files(self.dest))
+        self.assertIn('Not installed', self.app.dlss_note.get())
+        self.assertEqual(self.app.dlss_button['text'], 'Download DLSS files')
+        def fake_download(dest, progress, cancel):
+            progress(10, 100, 'Downloading DLSS files…')
+            target = dlss.target_folder(dest)
+            target.mkdir(parents=True, exist_ok=True)
+            for name in dlss.FILES:
+                (target / name).write_bytes(b'dll')
+            return target
+        with patch.object(self.app, 'require_idle'), \
+             patch('engage_setup.launcher_gui.messagebox.askyesno', return_value=True) as ask, \
+             patch('engage_setup.dlss.download', side_effect=fake_download):
+            self.app.dlss_button.invoke()
+            deadline = time.monotonic() + 4
+            while self.app.busy and time.monotonic() < deadline:
+                self.root.update()
+                time.sleep(.01)
+        self.assertFalse(self.app.busy)
+        self.assertFalse(self.app.dlss_busy)
+        self.assertTrue(dlss.installed(self.dest))
+        self.assertEqual(self.app.status.get(), 'DLSS files installed in upscalers\\streamline.')
+        self.assertEqual(self.app.dlss_note.get(), 'Installed in upscalers\\streamline.')
+        self.assertEqual(self.app.dlss_button['text'], 'Reinstall DLSS files')
+        ask.assert_called_once()
+
+    def test_dlss_download_can_be_cancelled(self):
+        from engage_setup import dlss
+        started = threading.Event()
+        def fake_download(dest, progress, cancel):
+            started.set()
+            while not cancel.is_set():
+                time.sleep(.01)
+            raise dlss.Cancelled()
+        with patch.object(self.app, 'require_idle'), \
+             patch('engage_setup.launcher_gui.messagebox.askyesno', return_value=True), \
+             patch('engage_setup.dlss.download', side_effect=fake_download):
+            self.app.dlss_button.invoke()
+            deadline = time.monotonic() + 3
+            while not started.is_set() and time.monotonic() < deadline:
+                self.root.update()
+                time.sleep(.01)
+            self.assertTrue(self.app.dlss_busy)
+            self.assertEqual(self.app.dlss_cancel_button.winfo_manager(), 'pack')
+            self.app.dlss_cancel_button.invoke()
+            deadline = time.monotonic() + 4
+            while self.app.busy and time.monotonic() < deadline:
+                self.root.update()
+                time.sleep(.01)
+        self.assertFalse(self.app.busy)
+        self.assertEqual(self.app.status.get(), 'DLSS download cancelled.')
+        self.assertEqual(self.app.dlss_button['text'], 'Download DLSS files')
+        self.assertEqual(self.app.dlss_cancel_button.winfo_manager(), '')
 
     def test_first_launch_offers_existing_install_or_setup(self):
         self.app.dest = None
