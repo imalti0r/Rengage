@@ -1,4 +1,8 @@
-"""Persistent desktop launcher using the setup app's bundled Python and Tk."""
+"""Persistent desktop launcher using the setup app's bundled Python and Tk.
+
+The window is a narrow midnight-navy rail on the left (pages, interface language, Setup / Update)
+beside a wide stage that holds the cathedral hero and, below it, the three inset status panels.
+"""
 import json
 import os
 from pathlib import Path
@@ -7,12 +11,30 @@ import subprocess
 import threading
 import zipfile
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 from . import launcher as ops
 from .i18n import LANGUAGES, load_language, save_language, set_language, tr
 
 BG, PANEL, INK, MUTED, GOLD = '#091426', '#101f35', '#eee9dd', '#a4afc0', '#ecc254'
+RAIL, SLATE = '#0b192c', '#29384a'
+
+# The rail's own wording: one short word per row, as the approved design shows it, so it differs from the
+# longer page headings. The order is home, mods, saves, settings, setup.
+RAIL_LABELS = {'en': ('Home', 'Mods', 'Saves', 'Settings', 'Setup/Update'),
+               'zh-Hans': ('主页', '模组', '存档', '设置', '安装与更新')}
+
+
+def render_scale_input(text):
+    """The ini value for what the render-scale field shows, or None when the game would reject it.
+
+    The field shows the localized "Game default" label ("游戏自动" in Chinese), so the label is mapped back to
+    "game" before the backend validator runs: that validator only knows the English word.
+    """
+    text = text.strip()
+    if text.casefold() == tr('Game default').casefold():
+        return 'game'
+    return ops.render_scale_value(text)
 
 
 class Launcher:
@@ -47,10 +69,14 @@ class Launcher:
         self.location = tk.StringVar()
         self.setting_vars, self.settings_loaded, self.mod_rows = {}, {}, {}
         self.icon_stamp = None
+        # The 3D render scale warning borrows the status line; these keep what it replaced.
+        self.render_scale_state, self.render_scale_warning, self.status_before_scale = None, None, None
+        self.loading_settings = False   # refresh fills the fields; that is not the player typing
         root.title(tr('Engage PC Recomp'))
         from .dpi import scaled
         root.geometry('%dx%d' % scaled(root, (1120, 710)))
         root.minsize(*scaled(root, (980, 650)))
+        self.scale = float(getattr(root, '_engage_dpi_factor', 1.0) or 1.0)
         root.configure(bg=BG)
         icon = layout.runtime / 'engage-setup.ico'
         if os.name == 'nt' and icon.is_file():
@@ -63,33 +89,30 @@ class Launcher:
         style.configure('TFrame', background=BG)
         style.configure('TLabel', background=BG, foreground=INK)
         style.configure('Muted.TLabel', foreground=MUTED)
-        style.configure('LauncherHeading.TLabel', font=(self.ui_font, 17, 'bold'))
+        style.configure('LauncherHeading.TLabel', font=(self.ui_font, 18, 'bold'))
         style.configure('SummaryHeading.TLabel', font=(self.ui_font, 15, 'bold'))
-        style.configure('Footer.TLabel', font=(self.ui_font, 11, 'italic'), foreground=MUTED)
-        style.configure('TEntry', fieldbackground=PANEL, foreground=INK, insertcolor=INK)
-        style.configure('TButton', background=PANEL, foreground=INK, padding=(14, 9), borderwidth=1,
+        style.configure('Footer.TLabel', font=(self.ui_font, 11), foreground=MUTED)
+        style.configure('Rail.TLabel', background=RAIL, foreground=MUTED, font=(self.ui_font, 9, 'bold'))
+        style.configure('TEntry', fieldbackground=PANEL, foreground=INK, insertcolor=INK, font=(self.ui_font, 11))
+        style.configure('TButton', background=PANEL, foreground=INK, padding=(13, 8), borderwidth=1,
                         bordercolor='#31415a', lightcolor=PANEL, darkcolor=PANEL)
-        style.configure('Nav.TButton', background=BG, foreground=MUTED, borderwidth=0,
-                        font=(self.ui_font, 14), padding=(18, 8), lightcolor=BG, darkcolor=BG)
-        style.configure('NavSelected.TButton', background=BG, foreground=INK, borderwidth=0,
-                        font=(self.ui_font, 14, 'bold'), padding=(18, 8), lightcolor=BG, darkcolor=BG)
-        style.configure('PlayNav.TButton', background=BG, foreground=MUTED, borderwidth=0,
-                        font=('Georgia', 16), padding=(18, 8), lightcolor=BG, darkcolor=BG)
-        style.configure('PlayNavSelected.TButton', background=BG, foreground=INK, borderwidth=0,
-                        font=('Georgia', 16, 'bold'), padding=(18, 8), lightcolor=BG, darkcolor=BG)
-        style.map('Nav.TButton', background=[('active', PANEL)])
-        style.map('NavSelected.TButton', background=[('active', PANEL)])
-        style.configure('Link.TButton', foreground=GOLD, background=BG, borderwidth=0,
-                        font=(self.ui_font, 11), padding=0, lightcolor=BG, darkcolor=BG)
-        style.map('Link.TButton', background=[('active', BG)], foreground=[('active', '#ffe09a')])
+        style.configure('Rail.TButton', background=RAIL, foreground=MUTED, borderwidth=1, bordercolor=SLATE,
+                        lightcolor=RAIL, darkcolor=RAIL, font=(self.ui_font, 10), padding=(10, 7))
+        style.map('Rail.TButton', background=[('active', '#16273c')], foreground=[('active', INK)],
+                  bordercolor=[('active', GOLD)])
+        style.configure('Link.TButton', foreground=GOLD, background=PANEL, borderwidth=0,
+                        font=(self.ui_font, 11), padding=0, lightcolor=PANEL, darkcolor=PANEL)
+        style.map('Link.TButton', background=[('active', PANEL)], foreground=[('active', '#ffe09a')])
         style.map('TButton', background=[('active', '#293d58')], foreground=[('disabled', '#657184')])
-        style.configure('TCombobox', fieldbackground=PANEL, background=PANEL, foreground=INK, padding=5,
+        style.configure('TCombobox', fieldbackground=PANEL, background=PANEL, foreground=INK, padding=4,
                         font=(self.ui_font, 11), bordercolor='#31415a', lightcolor=PANEL, darkcolor=PANEL)
         style.map('TCombobox', fieldbackground=[('readonly', PANEL)], foreground=[('readonly', INK), ('disabled', MUTED)])
-        style.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground=INK, rowheight=34,
-                        borderwidth=0, bordercolor='#29384a', lightcolor=BG, darkcolor=BG)
-        style.configure('Treeview.Heading', background=BG, foreground=MUTED, padding=8,
-                        font=(self.ui_font, 11), bordercolor='#29384a', lightcolor=BG, darkcolor=BG)
+        # row height and heading padding follow the monitor: the 11 point text grows with Tk's
+        # scaling, so fixed pixels would clip the headings on a 200 % display
+        style.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground=INK, rowheight=self.px(32),
+                        borderwidth=0, bordercolor=SLATE, lightcolor=BG, darkcolor=BG)
+        style.configure('Treeview.Heading', background=BG, foreground=MUTED, padding=self.px(8),
+                        font=(self.ui_font, 11), bordercolor=SLATE, lightcolor=BG, darkcolor=BG)
         style.map('Treeview', background=[('selected', '#314a6c')])
         self.build_window()
         self.later(150, self.poll)
@@ -98,6 +121,9 @@ class Launcher:
         if apply_update:
             self.later(600, self.apply_game_update)
 
+    def px(self, value):
+        return max(1, int(round(value * getattr(self, 'scale', 1.0))))
+
     def build_window(self):
         """Build the whole window. Called again when the interface language changes."""
         root = self.root
@@ -105,67 +131,59 @@ class Launcher:
             self.outer.destroy()
         outer = self.outer = ttk.Frame(root)
         outer.pack(fill='both', expand=True)
-        header = ttk.Frame(outer, padding=(26, 4), height=57)
-        header.pack(fill='x')
-        header.grid_propagate(False)
-        header.columnconfigure((0, 2), weight=1, uniform='header-sides')
-        from .launcher_controls import Pill
-        Pill(header, ops.version_label(self.layout.release, getattr(self.layout, 'channel', 'dev'))).grid(row=0, column=0, sticky='w')
-        nav = ttk.Frame(header)
-        nav.grid(row=0, column=1)
-        from .launcher_controls import Button
-        right = ttk.Frame(header)
-        right.grid(row=0, column=2, sticky='e')
-        # interface language: the launcher's own wording, separate from the game's language setting. A menu button
-        # rather than a combobox, whose field is sized in characters and overlapped the Settings button here.
-        self.language_button = ttk.Button(right, text=LANGUAGES[self.ui_language], width=10,
-                                         command=self.pick_language)
-        self.language_button.pack(side='left', padx=(0, 10))
-        Button(right, text=tr('Settings'), icon='settings', width=125, height=34,
-               command=lambda: self.show('settings')).pack(side='left')
-        ttk.Separator(outer).pack(fill='x')
-        footer = ttk.Frame(outer, padding=(28, 14), height=65)
+        self.build_rail(outer)
+        main = ttk.Frame(outer)
+        main.pack(side='left', fill='both', expand=True)
+        footer = ttk.Frame(main, padding=(self.px(28), self.px(10)))
         footer.pack(side='bottom', fill='x')
-        footer.pack_propagate(False)
-        ttk.Label(footer, textvariable=self.status, style='Footer.TLabel', wraplength=750).pack(side='left')
-        self.setup_button = Button(footer, text=tr('Setup / Update'), icon='download', plain=True,
-                                   command=self.setup, width=168, height=34)
-        self.setup_button.pack(side='right')
-        ttk.Separator(outer).pack(side='bottom', fill='x')
-        content = ttk.Frame(outer)
+        ttk.Separator(main).pack(side='bottom', fill='x')
+        self.status_label = ttk.Label(footer, textvariable=self.status, style='Footer.TLabel', wraplength=self.px(700))
+        self.status_label.pack(side='left', fill='x', expand=True)
+        content = self.content = ttk.Frame(main)
         content.pack(fill='both', expand=True)
-        self.content = content
-        self.update_bar = ttk.Frame(outer, padding=(28, 10))
+        self.update_bar = ttk.Frame(main, padding=(self.px(28), self.px(8)))
         self.update_message = tk.StringVar()
         ttk.Label(self.update_bar, textvariable=self.update_message).pack(side='left')
         self.update_later = ttk.Button(self.update_bar, text=tr('Later'), command=self.dismiss_update)
         self.update_later.pack(side='right')
         self.update_now = ttk.Button(self.update_bar, text=tr('Update now'), command=self.download_update)
-        self.update_now.pack(side='right', padx=12)
+        self.update_now.pack(side='right', padx=10)
         self.update_progress = ttk.Progressbar(self.update_bar, length=140, maximum=100)
-        self.pages, self.nav = {}, {}
-        self.nav_lines = {}
-        for key, title in [('play', tr('Play')), ('mods', tr('Mods')), ('saves', tr('Saves')), ('settings', tr('Settings'))]:
-            self.pages[key] = ttk.Frame(content, padding=0 if key == 'play' else (32, 25))
-            if key == 'settings':
-                continue
-            item = ttk.Frame(nav)
-            item.pack(side='left', padx=8)
-            button = ttk.Button(item, text=title, width=6, style='Nav.TButton', command=lambda k=key: self.show(k))
-            button.pack()
-            self.nav_lines[key] = tk.Frame(item, bg=BG, height=2)
-            self.nav_lines[key].pack(fill='x', padx=18)
-            self.nav[key] = button
+        # The rail is built by build_rail(outer) above; only the page frames are created here, so its rows stay bound.
+        self.pages = {}
+        for key, title in [('play', tr('Play')), ('mods', tr('Mods')), ('saves', tr('Saves')),
+                           ('settings', tr('Settings'))]:
+            self.pages[key] = ttk.Frame(content, padding=0 if key == 'play' else (self.px(28), self.px(22)))
         self.build_play()
         self.build_settings()
         self.build_mods()
         self.build_saves()
-        self.pages['setup'] = ttk.Frame(content, padding=(38, 30))
+        self.pages['setup'] = ttk.Frame(content, padding=(self.px(30), self.px(26)))
         self.build_setup_choice()
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.show('play')
         self.refresh()
         self.update_states()
+
+    def build_rail(self, outer):
+        """The shared left rail: four pages and Setup / Update, the interface language, the build number.
+
+        The rail is a real widget tree (`Rail`), so its rows keep Tab focus and their own bindings; the
+        launcher only hands it the labels and the command each row runs.
+        """
+        from .rail import Rail
+        labels = RAIL_LABELS[self.ui_language]
+        rows = [(key, label, (lambda k=key: self.show(k)))
+                for key, label in zip(('play', 'mods', 'saves', 'settings'), labels)]
+        # Setup / Update opens the installer in its own window; the rail still marks the choice page
+        # when that page is on screen, so the marker follows what the player is looking at.
+        rows.append(('setup', labels[4], self.setup))
+        self.rail = Rail(outer, self.scale, ops.version_label(self.layout.release,
+                                                             getattr(self.layout, 'channel', 'dev')),
+                         LANGUAGES[self.ui_language], self.pick_language, rows)
+        self.nav = {key: self.rail.items[key] for key in ('play', 'mods', 'saves', 'settings')}
+        self.setup_button = self.rail.items['setup']
+        self.language_button = self.rail.language_button
 
     def pick_language(self):
         """A small menu under the language button: the launcher's own wording, not the game's language."""
@@ -204,7 +222,8 @@ class Launcher:
 
     def heading(self, page, title, description):
         ttk.Label(page, text=tr(title), style='LauncherHeading.TLabel').pack(anchor='w')
-        ttk.Label(page, text=tr(description), style='Muted.TLabel', wraplength=650).pack(anchor='w', pady=(8, 20))
+        ttk.Label(page, text=tr(description), style='Muted.TLabel', wraplength=self.px(620)).pack(anchor='w',
+                                                                                       pady=(self.px(8), self.px(18)))
 
     def build_play(self):
         page = self.pages['play']
@@ -224,37 +243,50 @@ class Launcher:
         self.setting_labels = {}      # key -> {value: the label shown in this interface language}
         for key, (_, label, _, choices) in ops.SETTINGS.items():
             field = ttk.Frame(self.fields)
-            ttk.Label(field, text=tr(label)).pack(anchor='w', pady=(0, 5))
+            ttk.Label(field, text=tr(label)).pack(anchor='w', pady=(0, self.px(4)))
             var = tk.StringVar()
             self.setting_vars[key] = var
             if choices is None:
                 # free text (the 3D render scale): "Game default" or a percentage the game accepts
-                widget = ttk.Entry(field, textvariable=var, width=28)
+                # the point size is explicit: a scaled Tk point size plus the style default
+                # doubled the field height at 200 % when only the style carried the font
+                widget = ttk.Entry(field, textvariable=var, width=16, font=(self.ui_font, 11))
                 widget.pack(fill='x')
                 hint = ttk.Label(field, text=tr('Game default, or ') + f'{ops.RENDER_SCALE_MIN}–{ops.RENDER_SCALE_MAX} %',
                                  style='Muted.TLabel')
-                hint.pack(anchor='w', pady=(4, 0))
+                hint.pack(anchor='w', pady=(self.px(3), 0))
                 if key == 'render_scale':
                     var.trace_add('write', lambda *_, v=var: self.render_scale_typed(v))
             else:
                 labels = self.setting_labels[key] = {value: tr(text) for value, text in choices.items()}
-                widget = ttk.Combobox(field, textvariable=var, values=list(labels.values()), state='readonly', width=28)
+                # A combobox sizes its text area from `width` characters of the style font, not from the packed
+                # pixels: a long label ("Follow the device in use", or a Chinese one) is cut off in a 16-character
+                # field. The width is therefore measured from the longest label this language can show.
+                widget = ttk.Combobox(field, textvariable=var, values=list(labels.values()), state='readonly',
+                                      width=self.combo_width(labels.values()), font=(self.ui_font, 11))
                 widget.pack(fill='x')
             self.setting_rows[key] = field
             self.setting_widgets.append(widget)
         # a row appears and disappears with the upscaler, so the grid is laid out again whenever that changes
         self.setting_vars['upscaler'].trace_add('write', lambda *_: self.layout_settings(self.current_settings()))
         self.save_settings_button = ttk.Button(page, text=tr('Save settings'), command=self.save_settings)
-        self.save_settings_button.pack(anchor='w', pady=(18, 0))
+        self.save_settings_button.pack(anchor='w', pady=(self.px(16), 0))
         install = ttk.Frame(page)
-        install.pack(fill='x', pady=(24, 0))
+        install.pack(fill='x', pady=(self.px(22), 0))
         self.choose_button = ttk.Button(install, text=tr('Choose game folder'), command=self.choose)
         self.choose_button.pack(side='left')
         self.refresh_button = ttk.Button(install, text=tr('Refresh'), command=self.refresh)
-        self.refresh_button.pack(side='left', padx=10)
+        self.refresh_button.pack(side='left', padx=8)
         self.check_updates_button = ttk.Button(install, text=tr('Check for updates'), command=lambda: self.check_updates(True))
         self.check_updates_button.pack(side='left')
-        ttk.Label(page, textvariable=self.location, style='Muted.TLabel', wraplength=880).pack(anchor='w', pady=(10, 0))
+        ttk.Label(page, textvariable=self.location, style='Muted.TLabel', wraplength=self.px(620)).pack(anchor='w',
+                                                                                             pady=(self.px(10), 0))
+
+    def combo_width(self, labels):
+        """The `width` in characters a combobox needs for its longest label, so no entry is clipped."""
+        font = tkfont.Font(font=(self.ui_font, 11))
+        unit = max(1, font.measure('0'))
+        return max(16, -(-max(font.measure(text) for text in labels) // unit) + 2)
 
     def current_settings(self):
         """The page's values under their setting keys (the comboboxes show labels, the ini stores values)."""
@@ -262,51 +294,72 @@ class Launcher:
         for key, var in self.setting_vars.items():
             choices = ops.SETTINGS[key][3]
             if choices is None:   # a free-text row: what the player typed, in ini form
-                values[key] = ops.render_scale_value(var.get()) if key == 'render_scale' else var.get().strip()
+                values[key] = render_scale_input(var.get()) if key == 'render_scale' else var.get().strip()
                 continue
             labels = self.setting_labels[key]
             values[key] = next((v for v, label in labels.items() if label == var.get()), var.get())
         return values
 
     def render_scale_typed(self, var):
-        """Colour the 3D render scale field when what was typed is not a value the game accepts."""
-        value = ops.render_scale_value(var.get())
-        state = 'Invalid' if value is None else ''
-        if getattr(self, 'render_scale_state', None) != state:
-            self.render_scale_state = state
-            self.status.set(tr('3D render scale must be Game default or ') + f'{ops.RENDER_SCALE_MIN}–{ops.RENDER_SCALE_MAX} %.'
-                            if state == 'Invalid' else '')
+        """Warn on the status line when what was typed is not a value the game accepts.
+
+        Loading the saved settings fills this field too: that is not typing, so it leaves the status alone.
+        """
+        if not self.loading_settings:
+            self.render_scale_status(var.get())
+
+    def render_scale_status(self, text):
+        """Show or clear the render-scale warning, putting back the status message it replaced.
+
+        The message is restored only while our own warning is still on screen, so a newer message wins.
+        """
+        state = 'Invalid' if render_scale_input(text) is None else ''
+        if state == self.render_scale_state:
+            return
+        self.render_scale_state = state
+        if state:
+            self.render_scale_warning = (tr('3D render scale must be Game default or ')
+                                         + f'{ops.RENDER_SCALE_MIN}–{ops.RENDER_SCALE_MAX} %.')
+            self.status_before_scale = self.status.get()
+            self.status.set(self.render_scale_warning)
+        elif self.status_before_scale is not None:
+            if self.status.get() == self.render_scale_warning:
+                self.status.set(self.status_before_scale)
+            self.status_before_scale = None
 
     def layout_settings(self, values):
-        """Place the rows that apply for these values, two per line (SETTINGS_NEEDS)."""
+        """Place the rows that apply for these values, three per line (SETTINGS_NEEDS)."""
         shown = [key for key in ops.SETTINGS if ops.row_visible(key, values)]
         for key in ops.SETTINGS:
             self.setting_rows[key].grid_forget()
         for row, key in enumerate(shown):
             self.setting_rows[key].grid(row=row // 3, column=row % 3, sticky='ew',
-                                        padx=(0, 24) if row % 3 < 2 else 0, pady=(0, 10))
+                                        padx=(0, self.px(18)) if row % 3 < 2 else 0, pady=(0, self.px(10)))
 
     def build_mods(self):
         page = self.pages['mods']
         self.heading(page, 'Your mods', 'RomFS mods are supported. Cobalt plugins and code patches are not available yet.')
         toolbar = ttk.Frame(page)
-        toolbar.pack(fill='x', pady=(8, 14))
+        toolbar.pack(fill='x', pady=(0, self.px(12)))
         self.mod_search = tk.StringVar()
         ttk.Label(toolbar, text=tr('Search')).pack(side='left', padx=(0, 8))
-        ttk.Entry(toolbar, textvariable=self.mod_search, width=28).pack(side='left', fill='x', expand=True)
+        ttk.Entry(toolbar, textvariable=self.mod_search, width=20,
+                  font=(self.ui_font, 11)).pack(side='left', fill='x', expand=True)
         self.mod_filter = tk.StringVar(value=tr('All mods'))
-        ttk.Combobox(toolbar, textvariable=self.mod_filter, state='readonly', width=17,
-                     values=(tr('All mods'), tr('Enabled'), tr('Disabled'), tr('Needs attention'))).pack(side='left', padx=(12, 0))
+        ttk.Combobox(toolbar, textvariable=self.mod_filter, state='readonly', width=15,
+                     font=(self.ui_font, 11),
+                     values=(tr('All mods'), tr('Enabled'), tr('Disabled'), tr('Needs attention'))).pack(side='left', padx=(10, 0))
         self.mod_summary = tk.StringVar()
-        ttk.Label(page, textvariable=self.mod_summary, style='Muted.TLabel').pack(anchor='w', pady=(0, 10))
+        ttk.Label(page, textvariable=self.mod_summary, style='Muted.TLabel').pack(anchor='w', pady=(0, self.px(8)))
         listing = ttk.Frame(page)
         listing.pack(fill='both', expand=True)
         self.mods = ttk.Treeview(listing, columns=('enabled', 'files', 'conflicts'), show='tree headings', height=4, selectmode='browse')
         self.mods.heading('#0', text=tr('Mod'))
-        self.mods.column('#0', width=260, minwidth=130)
-        for key, title, width in [('enabled', 'Status', 130), ('files', 'Files', 65), ('conflicts', 'Overlaps', 85)]:
+        # widths in design pixels scaled with the monitor, otherwise 200 % clips the headings
+        self.mods.column('#0', width=self.px(240), minwidth=self.px(120))
+        for key, title, width in [('enabled', 'Status', 120), ('files', 'Files', 60), ('conflicts', 'Overlaps', 80)]:
             self.mods.heading(key, text=tr(title))
-            self.mods.column(key, width=width, minwidth=55, stretch=False)
+            self.mods.column(key, width=self.px(width), minwidth=self.px(50), stretch=False)
         scroll = ttk.Scrollbar(listing, orient='vertical', command=self.mods.yview)
         self.mods.configure(yscrollcommand=scroll.set)
         self.mods.pack(side='left', fill='both', expand=True)
@@ -314,10 +367,11 @@ class Launcher:
         self.mods.bind('<<TreeviewSelect>>', self.mod_selected)
         self.mods.bind('<space>', lambda _: self.toggle_mod())
         self.mod_title = tk.StringVar(value=tr('Select a mod'))
-        ttk.Separator(page).pack(fill='x', pady=(16, 12))
+        ttk.Separator(page).pack(fill='x', pady=(self.px(14), self.px(10)))
         ttk.Label(page, textvariable=self.mod_title, font=(self.ui_font, 14)).pack(anchor='w')
         self.mod_note = tk.StringVar(value=tr('Import a ZIP or an extracted mod folder to get started.'))
-        ttk.Label(page, textvariable=self.mod_note, wraplength=650, style='Muted.TLabel').pack(anchor='w', pady=12)
+        ttk.Label(page, textvariable=self.mod_note, wraplength=self.px(620), style='Muted.TLabel').pack(anchor='w',
+                                                                                             pady=self.px(10))
         actions = ttk.Frame(page)
         actions.pack(fill='x')
         self.toggle_button = ttk.Button(actions, text=tr('Enable / Disable'), command=self.toggle_mod)
@@ -335,36 +389,38 @@ class Launcher:
         page = self.pages['saves']
         self.heading(page, 'Your saves', 'Load a save from the title menu in-game. Create a backup here with the game closed; backups include committed saves and any pending save transaction.')
         self.saves_note = tk.StringVar()
-        ttk.Label(page, textvariable=self.saves_note, wraplength=650).pack(anchor='w', pady=(12, 20))
+        ttk.Label(page, textvariable=self.saves_note, wraplength=self.px(620)).pack(anchor='w', pady=(self.px(8), self.px(18)))
         self.backup_button = ttk.Button(page, text=tr('Back up saves'), command=self.backup)
         self.backup_button.pack(anchor='w')
         self.open_saves_button = ttk.Button(page, text=tr('Open save folder'), command=lambda: self.open_folder('profile/save'))
-        self.open_saves_button.pack(anchor='w', pady=10)
+        self.open_saves_button.pack(anchor='w', pady=self.px(10))
         self.open_backups_button = ttk.Button(page, text=tr('Open backups'), command=lambda: self.open_folder('save-backups'))
         self.open_backups_button.pack(anchor='w')
 
     def build_setup_choice(self):
         page = self.pages['setup']
         self.heading(page, 'Set up Engage', 'Use a game you have already installed, or create an installation from your own game files.')
-        ttk.Label(page, text=tr('Already have an installed build?'), style='SummaryHeading.TLabel').pack(anchor='w', pady=(12, 6))
+        ttk.Label(page, text=tr('Already have an installed build?'), style='SummaryHeading.TLabel').pack(anchor='w',
+                                                                                                      pady=(self.px(6), self.px(6)))
         ttk.Label(page, text=tr('Select the folder containing engage.exe and romfs-index.bin.'), style='Muted.TLabel').pack(anchor='w')
         self.setup_existing_button = ttk.Button(page, text=tr('Use existing install'), command=self.choose)
-        self.setup_existing_button.pack(anchor='w', pady=(12, 28))
+        self.setup_existing_button.pack(anchor='w', pady=(self.px(12), self.px(24)))
         ttk.Separator(page).pack(fill='x')
-        ttk.Label(page, text=tr('Starting with game files?'), style='SummaryHeading.TLabel').pack(anchor='w', pady=(28, 6))
+        ttk.Label(page, text=tr('Starting with game files?'), style='SummaryHeading.TLabel').pack(anchor='w',
+                                                                                                pady=(self.px(24), self.px(6)))
         ttk.Label(page, text=tr('Choose your base game, update 2.0.0, keys and firmware. Setup builds the game on this PC.'),
-                  style='Muted.TLabel', wraplength=850).pack(anchor='w')
+                  style='Muted.TLabel', wraplength=self.px(620)).pack(anchor='w')
         self.setup_new_button = ttk.Button(page, text=tr('Set up from my game files'), command=self.setup)
-        self.setup_new_button.pack(anchor='w', pady=(12, 0))
+        self.setup_new_button.pack(anchor='w', pady=(self.px(12), 0))
 
     def show(self, key):
         self.current_page = key
         for name, page in self.pages.items():
             page.pack_forget()
-            if name in self.nav:
-                prefix = 'PlayNav' if name == 'play' else 'Nav'
-                self.nav[name].configure(style=prefix + ('Selected.TButton' if name == key else '.TButton'))
-                self.nav_lines[name].configure(bg=GOLD if name == key else BG)
+        # Setup / Update is not one of the four pages: its row opens the installer window, and it is
+        # marked only while the choice page is on screen.
+        for name, row in self.rail.items.items():
+            row.set_active(name == key)
         self.pages[key].pack(fill='both', expand=True)
 
     def installed(self):
@@ -403,15 +459,22 @@ class Launcher:
         self.refresh_icon()
         try:
             values = ops.read_settings(self.dest) if self.dest else {}
-            for key, (_, _, default, choices) in ops.SETTINGS.items():
-                value = values.get(key, default)
-                self.settings_loaded[key] = value
-                if choices is None:   # a free-text row (the 3D render scale)
-                    self.setting_vars[key].set(tr('Game default') if value == 'game' else ops.render_scale_text(value))
-                    continue
-                labels = self.setting_labels[key]
-                self.setting_vars[key].set(labels.get(value, value))
-                self.setting_widgets[list(ops.SETTINGS).index(key)].configure(values=list(labels.values()) + ([] if value in labels else [value]))
+            # Filling the fields must not run the typed-value warning over the launcher's current status message.
+            self.loading_settings = True
+            try:
+                for key, (_, _, default, choices) in ops.SETTINGS.items():
+                    value = values.get(key, default)
+                    self.settings_loaded[key] = value
+                    if choices is None:   # a free-text row (the 3D render scale)
+                        self.setting_vars[key].set(tr('Game default') if value == 'game' else ops.render_scale_text(value))
+                        continue
+                    labels = self.setting_labels[key]
+                    self.setting_vars[key].set(labels.get(value, value))
+                    self.setting_widgets[list(ops.SETTINGS).index(key)].configure(values=list(labels.values()) + ([] if value in labels else [value]))
+            finally:
+                self.loading_settings = False
+            # a reload replaces whatever was typed, so a warning about it no longer applies
+            self.render_scale_status(self.setting_vars['render_scale'].get())
             self.layout_settings(self.settings_loaded)
             selection = self.mods.selection()
             selected_name = self.mod_rows[selection[0]].name if selection and selection[0] in self.mod_rows else None
@@ -420,10 +483,15 @@ class Launcher:
                 key = str(i)
                 self.mod_rows[key] = mod
             self.render_mods(selected_name)
-            self.saves_note.set(tr('Saves found in profile/save.') if self.dest and (self.dest / 'profile/save').is_dir() else tr('No saves found yet. Save once in-game to create them.'))
+            saves_found = bool(self.dest and (self.dest / 'profile/save').is_dir())
+            self.saves_note.set(tr('Saves found in profile/save.') if saves_found else
+                                tr('No saves found yet. Save once in-game to create them.'))
+            self.home.set_saves(tr('Saved in profile/save.') if saves_found else
+                                tr('No saves found yet. Save once in-game to create them.'))
         except (OSError, ValueError) as error:
             self.status.set(str(error))
         self.location.set(str(self.dest) if self.dest else tr('No game folder selected'))
+        self.home.set_location(str(self.dest) if self.dest else tr('No game folder selected'))
         self.home.set_summary(self.settings_loaded, list(self.mod_rows.values()))
         self.update_states()
 

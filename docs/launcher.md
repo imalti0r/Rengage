@@ -4,11 +4,13 @@ The setup bundle opens `Engage-Launcher.exe` for both Play and
 Setup / Update. Keep the entire bundle together. The
 alpha.5 and earlier setups do not contain this launcher.
 
-The version pill at the top left reads `DEV · <version>` in a development
+The window has a narrow navigation rail on the left: Home, Mods, Saves and
+Settings, then Setup / Update, with the interface language and the version
+pill at the bottom. The version pill reads `DEV · <version>` in a development
 candidate and `v<version>` in a release ZIP. It describes the launcher package;
 the supported game version remains Engage 2.0.0.
 
-![Development launcher before a game is selected](screenshots/launcher.png)
+![The launcher's Play page with an installation selected](screenshots/launcher.png)
 
 ## Play and setup
 
@@ -81,7 +83,7 @@ appears only while DLSS is the upscaler, and FSR sharpness only while FSR or
 bilinear is, exactly as the in-game tab shows them. More controls remain
 available with F1 in-game.
 
-The launcher's own interface language is picked with the button at the top right (**English** / **简体中文**). It is
+The launcher's own interface language is picked with the button at the bottom of the left rail (**English** / **简体中文**). It is
 remembered per user in `%APPDATA%\Engage PC Recomp\launcher.json` and is separate from the game's language setting:
 a player may read the launcher in Chinese and play the game in English. The first start follows the Windows language.
 

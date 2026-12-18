@@ -107,6 +107,51 @@ class LauncherGuiTest(unittest.TestCase):
         self.app.mod_search.set('nothing matches')
         self.assertEqual(self.app.mod_title.get(), 'No matching mods')
 
+    def test_rail_rows_stay_bound_after_the_window_is_rebuilt(self):
+        self.assertEqual(set(self.app.nav), {'play', 'mods', 'saves', 'settings'})
+        self.app.nav['mods'].invoke()
+        self.assertEqual(self.app.current_page, 'mods')
+        self.assertTrue(self.app.nav['mods'].active)
+        self.assertEqual(self.app.pages['mods'].winfo_manager(), 'pack')
+        self.assertEqual(self.app.pages['play'].winfo_manager(), '')
+        # changing the interface language rebuilds the whole window; the new rail must still work
+        with patch('engage_setup.launcher_gui.save_language'):
+            self.app.change_language('zh-Hans')
+        self.assertEqual(set(self.app.nav), {'play', 'mods', 'saves', 'settings'})
+        self.assertEqual(self.app.current_page, 'play')
+        self.app.nav['saves'].invoke()
+        self.assertEqual(self.app.current_page, 'saves')
+        self.assertTrue(self.app.nav['saves'].active)
+        self.assertFalse(self.app.nav['play'].active)
+
+    def test_chinese_game_default_saves_as_game(self):
+        from engage_setup.launcher import read_settings, write_settings
+        with patch('engage_setup.launcher_gui.save_language'):
+            self.app.change_language('zh-Hans')
+        write_settings(self.dest, {'render_scale': '150'})
+        self.app.refresh()
+        self.assertEqual(self.app.setting_vars['render_scale'].get(), '150%')
+        # the field shows the translated label; saving must still write the ini's own word
+        self.app.setting_vars['render_scale'].set('游戏自动')
+        self.assertEqual(self.app.current_settings()['render_scale'], 'game')
+        with patch.object(self.app, 'require_idle'):
+            self.app.save_settings()
+        self.assertEqual(read_settings(self.dest)['render_scale'], 'game')
+        self.assertEqual(self.app.status.get(), '设置已保存，下次启动生效。')
+
+    def test_loading_settings_keeps_the_status_message(self):
+        from engage_setup.launcher import write_settings
+        write_settings(self.dest, {'render_scale': '150'})
+        self.app.status.set('kept through the load')
+        self.app.refresh()
+        self.assertEqual(self.app.setting_vars['render_scale'].get(), '150%')
+        self.assertEqual(self.app.status.get(), 'kept through the load')
+        # typing an unusable value warns, and a valid one puts the replaced message back
+        self.app.setting_vars['render_scale'].set('250')
+        self.assertIn('3D render scale must be', self.app.status.get())
+        self.app.setting_vars['render_scale'].set('100')
+        self.assertEqual(self.app.status.get(), 'kept through the load')
+
     def test_first_launch_offers_existing_install_or_setup(self):
         self.app.dest = None
         self.app.refresh()

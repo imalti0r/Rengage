@@ -22,10 +22,10 @@ Python, the compiler and the extractor come with setup. You don't need to instal
 
 ## Install
 
-![Engage launcher before installation](screenshots/launcher.png)
+![The Engage launcher](screenshots/launcher.png)
 
 1. Download the latest Windows setup ZIP and **extract the entire ZIP**. Keep its files and folders together. For published packages, compare the ZIP with the release's `SHA256SUMS`. The older alpha.5 package uses `Engage-Setup.exe`; the steps below describe the launcher.
-2. Run **Engage-Launcher.exe**, choose **Setup / Update**, and fill in the file paths. Make sure the update is **2.0.0**. For firmware, pick the folder with the NCA files inside, not the ZIP. Add either DLC and `title.keys` if needed.
+2. Run **Engage-Launcher.exe** and choose **Setup / Update**. Leave **Merged XCI** selected and pick a combined cartridge dump (base game, 2.0.0 update and DLC in one file), or switch to **Individual files** to choose the base game and the **2.0.0** update separately. Select `prod.keys`, an extracted firmware folder (the folder with the NCA files inside, not the ZIP) and an install folder. Open **Optional extras (DLC)** to add either DLC or `title.keys` if needed.
 3. Pick a separate, empty install folder, like `D:\Games\Engage`, then click **Install Engage**. Allow around 20–60 minutes the first time. Your CPU and drive will affect how long it takes.
 4. When setup finishes, it switches to **Engage-Launcher.exe** in your game folder. You can delete the original extracted setup folder. Use this installed launcher to play, change settings, manage mods or run **Setup / Update**. Keep its `.launcher` folder with the game. Press **F1** for in-game settings and controls. **Play Engage.cmd** is optional for troubleshooting.
 
@@ -33,8 +33,11 @@ Your original dumps aren't changed. The installed game icon and shared fonts com
 
 ![Engage Setup with empty input fields](screenshots/setup.png)
 
-Select the main game in **Base game**, the 2.0.0 patch in **Update**, and DLC only
-in the optional Expansion Pass / Order of Heroes fields. Selecting a DLC NSP as
+**Merged XCI** takes a combined cartridge dump in one field. **Individual files**
+asks for the base game in **Base game (NSP / XCI)** and the 2.0.0 patch in
+**Update 2.0.0 (NSP)**; each route keeps what was typed for the other, but only
+the route on screen is submitted. Open **Optional extras (DLC)** for the
+Expansion Pass, Order of Heroes and `title.keys` fields. Selecting a DLC NSP as
 the base game stops validation and explains which field to correct. Leave
 optional `title.keys` empty when it is not needed. Missing key-file paths produce
 configuration errors rather than an unhandled empty-path exception.

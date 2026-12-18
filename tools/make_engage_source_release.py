@@ -16,9 +16,9 @@ PRIVATE_NAMES = {'config.local.toml', '.env', 'account.uid', 'engage.ini', 'enga
 BINARY_SUFFIXES = {'.exe', '.dll', '.pdb', '.o', '.obj', '.a', '.lib', '.log', '.png', '.jpg', '.jpeg', '.ico', '.webp'}
 # Reviewed launcher/setup screenshots, without game assets or personal paths (docs/screenshots/README.md).
 REVIEWED_SCREENSHOTS = {
-    'docs/screenshots/setup.png': '7b84a39b22804243888fefd300ad3a9c3c996967b0d3eebd15b5d8f62893265c',
-    'docs/screenshots/launcher.png': '14351256193043108fda0d59333c7e4c4387c4a963aadafbaed500e0c18d227f',
-    'docs/screenshots/settings.png': '1bd0863287545305a1072538013b7d2f97413e5b26cfcd3cf487557e703646cf',
+    'docs/screenshots/setup.png': 'a95278e82f476757c9ae1995f6e210a5f2ca61a198643eae59012859222dc62d',
+    'docs/screenshots/launcher.png': 'a29572c230cbfd917b58cd366ddb8298a15f7b3ef8268a4f2ade1541d6bdc642',
+    'docs/screenshots/settings.png': '9bffc6e10d50639fa60ee3f286c8e70fab54a7615e731710178b4f7280442d71',
 }
 # Original commissioned launcher illustration/lettering, not extracted game data (art/README.md).
 LAUNCHER_ART = {

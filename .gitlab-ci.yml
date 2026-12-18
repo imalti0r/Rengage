@@ -27,6 +27,7 @@ setup-window:
     - python -m unittest discover -s tests -p "engage_setup_test.py"
     - python -m unittest discover -s tests -p "engage_installed_launcher_test.py"
     - python -m unittest discover -s tests -p "engage_launcher_gui_test.py"
+    - python -m unittest discover -s tests -p "engage_setup_gui_test.py"
     - python -m engage_setup.gui --selftest
     - python -m engage_setup.gui --setup --selftest
 
