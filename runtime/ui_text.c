@@ -114,7 +114,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_GAMMA_DESC] = "Below 1 brightens dark and middle tones, above 1 darkens them; 1 leaves them.",
 
     [UI_MENU_FPS_LIMIT] = "Frame rate limit",
-    [UI_MENU_ENGAGE_FPS_DESC] = "Choose original 30 FPS timing or 60 FPS. Restart the game to apply. Rates above 60 are not supported.",
+    [UI_MENU_ENGAGE_FPS_DESC] = "Choose original 30 FPS timing or 60 FPS. Restart the game to apply. 90 and 120 FPS are experimental and not validated, so this menu offers only 30 and 60; frame rate above 60 is unsupported and gameplay physics and timing at those rates are not verified.",
     [UI_MENU_ENGAGE_PAD_DESC] = "Nintendo: A is the right button. Xbox: A is the bottom button. Automatic follows the controller type. In-game button images remain Nintendo labels.",
     [UI_MENU_FPS_LIMIT_DESC] = "The most frames per second the game draws. Above 60 is experimental and needs Game speed "
                                "follows the clock.",
@@ -401,7 +401,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_GAMMA_DESC] = "Ниже 1 осветляет тёмные и средние тона, выше 1 затемняет их; 1 — без изменений.",
 
     [UI_MENU_FPS_LIMIT] = "Ограничение частоты кадров",
-    [UI_MENU_ENGAGE_FPS_DESC] = "Исходный режим 30 FPS или 60 FPS. Перезапустите игру для применения. Частота выше 60 FPS не поддерживается.",
+    [UI_MENU_ENGAGE_FPS_DESC] = "Исходный режим 30 FPS или 60 FPS. Перезапустите игру для применения. 90 и 120 FPS экспериментальны и не проверены, поэтому это меню предлагает только 30 и 60; частота выше 60 FPS не поддерживается, физика и тайминг игры на этих частотах не подтверждены.",
     [UI_MENU_ENGAGE_PAD_DESC] = "Nintendo: A справа. Xbox: A снизу. Автоматически — по типу контроллера. Значки кнопок в игре остаются Nintendo.",
     [UI_MENU_FPS_LIMIT_DESC] = "Наибольшее число кадров в секунду. Выше 60 — экспериментальный режим, нужна «Скорость "
                                "игры по часам».",
@@ -692,7 +692,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_COLOR_GAMMA_DESC] = "低于 1 提亮暗部与中间调，高于 1 压暗；1 表示不变。",
 
     [UI_MENU_FPS_LIMIT] = "帧率上限",
-    [UI_MENU_ENGAGE_FPS_DESC] = "选择原版 30 FPS 时序或 60 FPS。需重启游戏生效。不支持高于 60 的帧率。",
+    [UI_MENU_ENGAGE_FPS_DESC] = "选择原版 30 FPS 时序或 60 FPS。需重启游戏生效。90 和 120 FPS 属于实验性功能且未经验证，因此此菜单仅提供 30 和 60；不支持高于 60 的帧率，这些帧率下的游戏物理与时序也未经验证。",
     [UI_MENU_ENGAGE_PAD_DESC] = "任天堂：A 为右侧按键。Xbox：A 为下方按键。自动会跟随手柄类型。游戏内的按键图案仍按任天堂标注。",
     [UI_MENU_FPS_LIMIT_DESC] = "游戏每秒最多绘制的帧数。高于 60 为实验性，需要“游戏速度跟随实际时间”。",
     [UI_MENU_FPS_30] = "30 FPS", [UI_MENU_FPS_40] = "40 FPS", [UI_MENU_FPS_45] = "45 FPS",

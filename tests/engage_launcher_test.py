@@ -88,6 +88,23 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual((root / 'profile/save/user/slot').read_bytes(), b'save/user/slot')
             self.assertNotEqual(ops.backup_saves(root), archive)
 
+    def test_launcher_frame_rate_offers_only_safe_30_and_60_rates(self):
+        section, label, default, choices = ops.SETTINGS['fps_limit']
+        self.assertEqual(section, 'frame rate')
+        self.assertEqual(label, 'Frame rate limit')
+        self.assertEqual(default, '60')
+        self.assertEqual(set(choices), {'30', '60'})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ops.write_settings(root, {'fps_limit': '60'})
+            self.assertEqual(ops.read_settings(root)['fps_limit'], '60')
+            before = (root / 'engage.ini').read_bytes()
+            for unsafe in ('90', '120', '144', 'display'):
+                with self.subTest(rate=unsafe):
+                    with self.assertRaises(ValueError):
+                        ops.write_settings(root, {'fps_limit': unsafe})
+                    self.assertEqual((root / 'engage.ini').read_bytes(), before)
+
     def test_code_only_mod_is_visible_but_cannot_be_enabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

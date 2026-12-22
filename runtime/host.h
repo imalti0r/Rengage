@@ -281,9 +281,12 @@ void rt_patch_switch(int set, int on);                     // at run time (live 
                                                            // the next time it runs
 void *rt_patch_page(void);                                 // the page the patched code reads (NULL without the table)
 void frame_step_init(void);                                // after rt_patches_init: the real-time step's first value
-int frame_step_realtime(void);                             // the real-time step is on: presents ignore the interval
+int frame_step_realtime(void);                             // presents ignore the interval: TotK's real-time step, or
+                                                           // Engage's experimental pacer cap above 60
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
+int engage_experimental_hz(void);                         // Engage: ENGAGE_EXPERIMENTAL_FPS (90 or 120) raised the
+                                                           // pacer cap at startup, 0 when off; never a release setting
 int64_t frame_step_world_us(void);                         // game time since the loaded save's first frame, -1 before
                                                            // (TOTK_FPS_LIMIT, live)
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)

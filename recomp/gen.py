@@ -404,9 +404,34 @@ class Emitter:
             code = fx(i, code)
             return f'{spill}{code}{reload}' if regs.ESCAPE.search(code) else code
 
+        def tail_branch_patch(i, ins, a):
+            """if (switch) { replacement } else { original } for a patched unconditional branch that leaves the
+            function. The replacement is a word sequence of operations ending in `ret`: the guest returns instead of
+            taking the branch. That is the only shape allowed, because it does not change the function's flow, so the
+            labels, jump tables, flag plan and register plan below stay the original's; the original branch path is
+            kept as the else arm."""
+            k, words = self.patched[a]
+            repl = self.replacements(a)
+            if not words or repl[-1].kind != 'ret' or any(r.kind != 'op' for r in repl[:-1]):
+                raise patches.PatchError(f'{a:#x}: a patched tail branch needs operations ending in ret')
+            if ins.target is None or entry <= ins.target < end:
+                raise patches.PatchError(f'{a:#x}: patched tail branch does not leave the function')
+            body = ' '.join(op(i, r.code) for r in repl[:-1])
+            resume = ('if (c->x[30] != return_pc || c->sp != return_sp) rt_guest_resume(c, c->x[30]); '
+                      if self.continuations else '')
+            self.uses_patches = True
+            self.stats['patched_sites'] += 1
+            self.stats['patched_tail_branches'] += 1
+            # Spill on both sides of the body: the replacement reads registers the function may hold in C locals (so
+            # the Cpu must be current first) and writes others (so the Cpu must be current again before the return).
+            return (f'    if (rt_patch_on[{k}]) {{ {spill}{body}{spill}{resume}return; }}'
+                    f' else {{ {jump(ins.target, i)} }}')
+
         def patch(i, ins, a):
             """if (switch) { replacement } else { original } for a patched site (recomp/patches.py)."""
             k, words = self.patched[a]
+            if ins.kind == 'b':
+                return tail_branch_patch(i, ins, a)
             if ins.kind not in ('op', 'bl'):
                 raise patches.PatchError(f'{a:#x}: patched instruction is a {ins.kind}')
             repl = []
@@ -731,6 +756,7 @@ def main():
                 'br_dispatch': stats['br_dispatch'],
                 'traps': stats['traps'],
                 'patched_sites': stats['patched_sites'],
+                'patched_tail_branches': stats['patched_tail_branches'],
                 'local_flag_functions': stats['local_flag_functions'],
                 'flag_reads_direct': stats['flag_reads_direct'],
                 'flag_reads_packed': stats['flag_reads_packed'],

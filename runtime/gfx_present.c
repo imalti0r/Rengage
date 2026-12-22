@@ -139,17 +139,34 @@ static int g_vs_nctr;
 static volatile int64_t g_ticks;
 static volatile int64_t g_vs_start_ns;
 static int g_vs_started;
+static volatile int32_t g_vs_hz = VSYNC_HZ;   // the rate the thread runs at, fixed when it starts
+
+// The guest vsync event rate. It stays at 60 Hz for every game and for every normal Engage run, including the
+// explicit 30 fps setting (which keeps the shipping 60 Hz event): only an Engage experiment that asks for 90 or 120
+// FPS and opts in with ENGAGE_VSYNC_TEST=1 moves the event, so the guest sees the higher rate without changing the
+// frame-rate code (frame_rate.c) that this test is meant to check separately.
+// fps, test, limit and fps60 are the raw setting strings; NULL means unset. A limit of "30", or the older
+// TOTK_FPS60=0 with no limit, is an explicit 30 fps request and keeps 60 Hz.
+static int vsync_rate_hz(int engage, const char *fps, const char *test, const char *limit, const char *fps60) {
+    if (!engage || !fps || !test || strcmp(test, "1")) return VSYNC_HZ;
+    int hz = !strcmp(fps, "90") ? 90 : !strcmp(fps, "120") ? 120 : 0;
+    if (!hz) return VSYNC_HZ;
+    if (limit && !strcmp(limit, "30")) return VSYNC_HZ;
+    if ((!limit || !*limit) && fps60 && !strcmp(fps60, "0")) return VSYNC_HZ;
+    return hz;
+}
 
 static void vsync_main(void *arg) {
     (void)arg;
     plat_thread_priority(PLAT_PRIO_HIGHEST);
+    const uint64_t hz = (uint64_t)g_vs_hz;   // one rate for the schedule, its stall recovery and gfx_vsync_time_ns
     uint64_t n = 0;
     for (;;) {
         uint64_t start = (uint64_t)g_vs_start_ns;
-        uint64_t due = start + (n + 1) * VSYNC_NS / VSYNC_HZ;
+        uint64_t due = start + (n + 1) * VSYNC_NS / hz;
         uint64_t now = kern_now_ns();
         if (now > due + 100000000ull) {                  // the process stalled: restart the schedule, no catch-up burst
-            g_vs_start_ns = (int64_t)(now - (n + 1) * VSYNC_NS / VSYNC_HZ);
+            g_vs_start_ns = (int64_t)(now - (n + 1) * VSYNC_NS / hz);
         } else if (due > now) {
             plat_wait_ns(due - now);
         }
@@ -174,8 +191,13 @@ static void vsync_ensure(void) {
     plat_rmutex_lock(&g_start_lock);
     if (!g_vs_started) {
         g_vs_started = 1;
+        int hz = vsync_rate_hz(RT_ENGAGE, getenv("ENGAGE_EXPERIMENTAL_FPS"), getenv("ENGAGE_VSYNC_TEST"),
+                               cfg_get("TOTK_FPS_LIMIT"), cfg_get("TOTK_FPS60"));
+        plat_xchg32(&g_vs_hz, hz);
         g_vs_start_ns = (int64_t)kern_now_ns();
         if (!plat_thread_spawn(vsync_main, NULL, "vsync", 0)) rt_fatal("gfx: cannot start the vsync thread");
+        if (hz != VSYNC_HZ) rt_log("gfx: experimental guest vsync at %d Hz (ENGAGE_EXPERIMENTAL_FPS=%s, ENGAGE_VSYNC_TEST=1)",
+                                   hz, hz == 90 ? "90" : "120");
     }
     plat_rmutex_unlock(&g_start_lock);
 }
@@ -201,7 +223,7 @@ void gfx_vsync_bind_counter(volatile int32_t *counter) {
 }
 
 uint64_t gfx_vsync_ticks(void) { return (uint64_t)plat_cas64(&g_ticks, 0, 0); }
-uint64_t gfx_vsync_time_ns(uint64_t tick) { return (uint64_t)g_vs_start_ns + tick * VSYNC_NS / VSYNC_HZ; }
+uint64_t gfx_vsync_time_ns(uint64_t tick) { return (uint64_t)g_vs_start_ns + tick * VSYNC_NS / (uint64_t)plat_cas32(&g_vs_hz, 0, 0); }
 
 // ---- focus
 int gfx_window_focused(void) { return g_focused; }

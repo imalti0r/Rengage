@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "engage_timing.h"
 #include "gfx.h"
 #include "host.h"
 #include "nvn_api.h"
@@ -660,8 +661,54 @@ NVN_API(nvnWindowSetCrop) {
 // 2nd or 3rd tick would only add latency and 50 ms frames.
 #define VSYNC_HZ 60ull
 static uint64_t present_period(const win_t *o) {
+    if (RT_ENGAGE) {
+        int experimental_hz = engage_experimental_hz();
+        if (experimental_hz)
+            return (1000000000ull + (uint64_t)experimental_hz / 2) / (uint64_t)experimental_hz;
+    }
     if (frame_step_realtime()) return frame_step_cap_ns();
     return (o->interval > 0 ? (uint64_t)o->interval : 1ull) * 1000000000ull / VSYNC_HZ;
+}
+
+// Experimental fixed-step counters for Engage high refresh. These count host-calculated
+// ticks only; no verified guest dispatch hook exists, so they never drive simulation.
+static EngageClock engage_logic_clock, engage_physics_clock;
+static uint64_t engage_timing_last_ns, engage_timing_wall0;
+static unsigned engage_timing_intervals, engage_timing_logic_ticks, engage_timing_physics_ticks;
+static int engage_timing_trace = -1;
+
+// Window length in presents after the first one, so every report covers the same 120 intervals
+// and `rate` is 120 divided by the wall time those intervals took.
+#define ENGAGE_TIMING_WINDOW 120u
+
+static void engage_timing_present(uint64_t now) {
+    if (engage_timing_trace < 0) {
+        const char *e = RT_ENGAGE ? getenv("ENGAGE_TIMING_TRACE") : NULL;
+        engage_timing_trace = e && !strcmp(e, "1");
+    }
+    if (!engage_timing_trace) return;   // counters exist only for the trace line
+    uint64_t delta = 0;
+    if (engage_timing_last_ns && now >= engage_timing_last_ns)
+        delta = now - engage_timing_last_ns;
+    else if (engage_timing_last_ns) {
+        // Host time went backwards: restart the window here instead of reporting a negative span.
+        engage_logic_clock.rem_ns = engage_physics_clock.rem_ns = 0;
+        engage_timing_last_ns = engage_timing_wall0 = now;
+        engage_timing_intervals = engage_timing_logic_ticks = engage_timing_physics_ticks = 0;
+        return;
+    }
+    engage_timing_logic_ticks += engage_clock_advance(&engage_logic_clock, delta, 60);
+    engage_timing_physics_ticks += engage_clock_advance(&engage_physics_clock, delta, 30);
+    engage_timing_last_ns = now;
+    if (!engage_timing_wall0) engage_timing_wall0 = now;
+    if (++engage_timing_intervals < ENGAGE_TIMING_WINDOW) return;
+    double wall = now > engage_timing_wall0 ? (double)(now - engage_timing_wall0) * 1e-9 : 0.0;
+    double rate = wall > 0 ? (double)engage_timing_intervals / wall : 0.0;
+    rt_log("engage experimental timing: measured %.1f present fps over %u presents (%.3f s wall); "
+           "calculated logic ticks 60 Hz %u, calculated physics ticks 30 Hz %u (not applied to guest simulation)",
+           rate, engage_timing_intervals + 1, wall, engage_timing_logic_ticks, engage_timing_physics_ticks);
+    engage_timing_wall0 = now;
+    engage_timing_intervals = engage_timing_logic_ticks = engage_timing_physics_ticks = 0;
 }
 
 // MacNativeGames nvn_pace.h: the present slot is the previous slot plus one period. Early: wait for the slot. Late by
@@ -724,6 +771,7 @@ NVN_API(nvnQueuePresentTexture) {
     o->presents++;
     const tex_t *t = (const tex_t *)o->tex[idx];
     uint64_t period = present_period(o), now = kern_now_ns();
+    if (RT_ENGAGE && engage_experimental_hz() > 0) engage_timing_present(now);
     uint64_t slot = now + pace(&o->pace, now, period);
     gfx_backend()->present(t, o->crop, slot);
     o->ticket[idx] = o->presents;
