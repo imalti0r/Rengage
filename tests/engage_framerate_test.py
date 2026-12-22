@@ -146,7 +146,8 @@ uint32_t rt_trace;
 uint64_t kern_now_ns(void) { return 0; }
 int plat_mem_read(uint64_t a,void *out,size_t n) { abort(); }
 static const char *limit, *legacy, *experimental;
-static int enabled;
+static int on[3];
+static uint8_t page[4096] __attribute__((aligned(4096)));
 static unsigned version;
 const char *cfg_get(const char *key) {
     if (!strcmp(key,"TOTK_FPS_LIMIT")) return limit;
@@ -154,29 +155,52 @@ const char *cfg_get(const char *key) {
     return legacy;
 }
 unsigned cfg_version(void) { return version; }
-int rt_patch_set(const char *name) { return !strcmp(name,"fps60") ? 0 : -1; }
-int rt_patch_enabled(int set) { return set==0 && enabled; }
-void rt_patch_switch(int set,int on) { assert(set==0); enabled=on; }
-void rt_patch_disable(int set) { enabled=0; }
-void *rt_patch_page(void) { abort(); }
+int rt_patch_set(const char *name) {
+    if (!strcmp(name,"fps60")) return 0;
+    if (!strcmp(name,"engage_fixed")) return 1;
+    if (!strcmp(name,"engage_motion")) return 2;
+    return -1;
+}
+int rt_patch_enabled(int set) { return set>=0 && set<3 && on[set]; }
+void rt_patch_switch(int set,int v) { assert(set>=0 && set<3); on[set]=v; }
+void rt_patch_disable(int set) { assert(set>=0 && set<3); on[set]=0; }
+void *rt_patch_page(void) { return page; }
 double gfx_window_refresh_hz(void) { return 144; }
 void rt_log(const char *fmt,...) {}
 int main(int argc,char **argv) {
-    assert(argc==6);
+    assert(argc==9);
     experimental = strcmp(argv[1],"unset") ? argv[1] : NULL;
     limit = strcmp(argv[2],"unset") ? argv[2] : NULL;
     legacy = argv[3];
-    int want_hz = atoi(argv[4]), want_fps60 = atoi(argv[5]);
+    int want_hz = atoi(argv[4]), want_fps60 = atoi(argv[5]), want_exp = atoi(argv[6]);
+    int want_fixed = atoi(argv[7]), want_motion = atoi(argv[8]);
+    memset(page, 0, sizeof page);
     frame_step_init();
     assert(frame_step_limit_hz() == want_hz);
-    assert(enabled == want_fps60);
+    assert(on[0] == want_fps60);
+    assert(engage_experimental_hz() == want_exp);
     assert(frame_step_cap_ns() == (uint64_t)(1e9 / want_hz + 0.5));
+    assert(frame_step_realtime() == (want_hz == 90 || want_hz == 120));
+    assert(on[1] == want_fixed);
+    float speed = 0, accel = 0;
+    memcpy(&speed, page + 76, 4);
+    memcpy(&accel, page + 80, 4);
+    if (want_motion) {
+        assert(want_hz == 90 || want_hz == 120);
+        double per = 30.0 / want_hz;
+        assert(fabsf(0.5f + speed - (float)per) < 1e-5f);
+        assert(fabsf(0.25f + accel - (float)(per * per)) < 1e-5f);
+    } else {
+        assert(speed == 0 && accel == 0);
+    }
     /* Startup only: a later setting change and a version bump leave both values alone. */
     limit = "30";
     version++;
+    memset(page, 0, sizeof page);
     assert(frame_step_cap_ns() == (uint64_t)(1e9 / want_hz + 0.5));
     assert(frame_step_limit_hz() == want_hz);
-    assert(enabled == want_fps60);
+    assert(on[0] == want_fps60);
+    assert(engage_experimental_hz() == want_exp);
     printf("ok %d\n", want_hz);
     return 0;
 }
@@ -184,20 +208,33 @@ int main(int argc,char **argv) {
         exe = work / 'test.exe'
         result = subprocess.run([compiler(), '-O1', '-ffunction-sections', '-fdata-sections',
             '-Wl,--gc-sections', '-I', str(ROOT / 'runtime'), '-I', str(work), str(work / 'test.c'),
-            str(ROOT / 'runtime/frame_rate.c'), '-o', str(exe)], capture_output=True, text=True)
+            str(ROOT / 'runtime/frame_rate.c'), '-lm', '-o', str(exe)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return exe
 
-    def run_engage_cases(self, exe, cases):
-        """Run each (experimental, limit, legacy, expected hz, fps60 on) case."""
+    def run_engage_cases(self, exe, cases, expected_fixed=None, expected_motion=None, extra_env=None):
+        """Run each (experimental, limit, legacy, expected hz, fps60 on) case.
+
+        The setting-driven cases pass expected_fixed / expected_motion (1 when the fixed step or the
+        movement deltas should be on) and extra environment overrides such as ENGAGE_FIXED_TEST.
+        """
+        exp_fixed = expected_fixed or {}
+        exp_motion = expected_motion or exp_fixed
+        environment = dict(extra_env or {})
         for experimental, limit, legacy, expected, fps60 in cases:
-            with self.subTest(experimental=experimental, limit=limit, legacy=legacy):
+            with self.subTest(experimental=experimental, limit=limit, legacy=legacy, env=environment):
                 env = {k: v for k, v in os.environ.items()
                        if k not in ('ENGAGE_EXPERIMENTAL_FPS', 'ENGAGE_TIMING_TRACE',
+                                    'ENGAGE_VSYNC_TEST', 'ENGAGE_FIXED_TEST',
                                     'TOTK_FPS_LIMIT', 'TOTK_FPS60')}
                 if experimental != 'unset':
                     env['ENGAGE_EXPERIMENTAL_FPS'] = experimental
-                run = subprocess.run([str(exe), experimental, limit, legacy, str(expected), str(fps60)],
+                env.update(environment)
+                want_exp = expected if expected > 60 else 0
+                fixed = exp_fixed.get((experimental, limit), 0)
+                motion = exp_motion.get((experimental, limit), 0)
+                run = subprocess.run([str(exe), experimental, limit, legacy, str(expected), str(fps60),
+                                      str(want_exp), str(fixed), str(motion)],
                                      capture_output=True, text=True, env=env)
                 if run.returncode != 0:
                     self.fail(run.stdout + run.stderr)
@@ -233,7 +270,43 @@ int main(int argc,char **argv) {
                 ('120', '60', '0', 120, 1),
                 ('90', '30', '0', 30, 0),          # 30 fps stays 30 even with the opt-in
                 ('120', '30', '1', 30, 0),
+            ], extra_env={'ENGAGE_VSYNC_TEST': '1'},
+               expected_fixed={('90', 'unset'): 1, ('120', 'unset'): 1, ('90', '60'): 1,
+                               ('120', '60'): 1})
+
+    def test_native_engage_setting_selects_experimental_rates(self):
+        """A 90 or 120 selection enables the whole experimental path with no ENGAGE_* variable."""
+        with tempfile.TemporaryDirectory() as temp:
+            exe = self.engage_harness(Path(temp))
+            # No ENGAGE_EXPERIMENTAL_FPS, no ENGAGE_VSYNC_TEST, no ENGAGE_FIXED_TEST:
+            # 90 and 120 give the pacer cap, the fixed step and the movement deltas.
+            self.run_engage_cases(exe, [
+                ('unset', '90', '1', 90, 1),
+                ('unset', '120', '1', 120, 1),
+                ('unset', '90', '0', 90, 1),
+                ('unset', '120', '0', 120, 1),
+            ], expected_fixed={('unset', '90'): 1, ('unset', '120'): 1})
+            # 30 and 60 keep everything off as today.
+            self.run_engage_cases(exe, [
+                ('unset', '30', '1', 30, 0),
+                ('unset', '60', '1', 60, 1),
+                ('unset', 'unset', '1', 60, 1),
             ])
+            # ENGAGE_FIXED_TEST=0 switches the fixed step off at 90; the movement deltas stay.
+            self.run_engage_cases(exe, [
+                ('unset', '90', '1', 90, 1),
+            ], expected_fixed={('unset', '90'): 0},
+               expected_motion={('unset', '90'): 1},
+               extra_env={'ENGAGE_FIXED_TEST': '0'})
+            # An explicit 30 selection stays 30 whatever the environment says.
+            self.run_engage_cases(exe, [
+                ('120', '30', '0', 30, 0),
+            ], extra_env={'ENGAGE_VSYNC_TEST': '1'})
+            # An environment rate with ENGAGE_VSYNC_TEST=1 still raises a 60 selection.
+            self.run_engage_cases(exe, [
+                ('90', '60', '1', 90, 1),
+            ], extra_env={'ENGAGE_VSYNC_TEST': '1'},
+               expected_fixed={('90', '60'): 1})
 
     def test_exploration_speed_acceleration_and_turn_rate(self):
         import unicorn as uc
@@ -276,6 +349,39 @@ int main(int argc,char **argv) {
                         self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0), 0x50000000)
                         if hz != 30:
                             self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X16), table.page)
+
+
+    def test_exploration_motion_interval_override(self):
+        """After a missed 90 FPS frame, the measured interval sets the 30 Hz movement scale."""
+        import unicorn as uc
+        from unicorn import arm64_const as a
+        table = self.table()
+        base = 0x40000000
+        sites = table.for_module('main', base)
+        site, offset, frame_power = 0x2a5e870, 0x20, 1
+        address = base + site
+        patch_set, words = sites[address]
+        self.assertEqual(table.sets[patch_set][0], 'fps60')
+        original = table.sites['main'][site][2]
+        per = 30.0 * 0.033333333          # measured 30 FPS interval
+        for value in (0.0, 0.14, 1.0, 2.5):
+            with self.subTest(value=value):
+                mu = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
+                mu.mem_map(address & ~0xfff, 0x2000)
+                mu.mem_map(table.page, 0x1000)
+                mu.mem_map(0x50000000, 0x1000)
+                mu.mem_write(table.page + 76, struct.pack('<f', per - 0.5))
+                mu.mem_write(table.page + 80, struct.pack('<f', per * per - 0.25))
+                mu.mem_write(0x50000000 + offset, struct.pack('<f', value))
+                mu.mem_write(address, struct.pack('<' + 'I' * len(words), *words))
+                mu.reg_write(a.UC_ARM64_REG_X0, 0x50000000)
+                mu.emu_start(address, address + 4 * len(words))
+                result = struct.unpack('<f', struct.pack('<I', mu.reg_read(a.UC_ARM64_REG_S0)))[0]
+                # At 30 FPS the original per-update value (30 Hz) is preserved.
+                self.assertAlmostEqual(result, value, places=6)
+                self.assertAlmostEqual(result * 30 ** frame_power, value * 30 ** frame_power, places=3)
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0), 0x50000000)
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X16), table.page)
 
 
 if __name__ == '__main__':

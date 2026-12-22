@@ -20,9 +20,12 @@ the field-of-view factor (runtime/resolution.c res_fov_live, set fov). Engage us
 set takes words outside these.
 
 The replacement words are lifted at the site's address in place of the original instruction, and the generated C reads
-`if (rt_patch_on[<set>]) { replacement } else { original }`: one byte load and a branch per executed site. Replacement
-words must not branch except a final `bl` (lifted with the site's return address); the original must not be a branch
-other than `bl`. So the function's control flow, labels and jump tables are the original's. The generator writes
+`if (rt_patch_on[<set>]) { replacement } else { original }`: one byte load and a branch per executed site. A site
+replacement must not branch except a final `bl` (lifted with the site's return address); the original must be an
+operation, a `bl` call, or an unconditional `b` whose replacement is a sequence of operations ending in `ret`,
+which returns instead of taking the branch and must leave the function. The original word of an operation or call
+site must not be a branch, and any other original kind is rejected. So the function's control flow, labels and
+jump tables are the original's. The generator writes
 patches.h (set names, switches, the page address) next to layout.h for the runtime.
 
 A `spin` line names a spin wait found by tools/spin_waits.py: a loop with head <head> that only another thread can end,

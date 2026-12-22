@@ -5,7 +5,11 @@
 
 [frame rate]
 # Frame rate limit: 30, 40, 45, 60, 90, 120, 144, any whole rate from 30 to 360, or display (the refresh rate of the
-# window's monitor). Above 60 is experimental and needs realtime = 1. Changes while the game runs take effect at once.
+# window's monitor). For TotK, above 60 is experimental and needs realtime = 1, and a change takes effect at once.
+# For Engage, a limit of 90 or 120 is experimental and needs a restart. What is verified at a steady rate: the game
+# clock follows the host clock and exploration movement is within 2 % of the 60 FPS reference at 90 and 120. A real
+# drop to 30 FPS has only synthetic-clock evidence. Below 30 FPS actual, the game runs slower than real time (at most
+# 2 ticks per frame). Physics, combat, cutscenes, audio sync, pause/resume, save/load and long sessions are not verified.
 # fps_limit = 60
 # Older key, read only while fps_limit is unset: fps60 = 0 means a limit of 30.
 # fps60 = 1

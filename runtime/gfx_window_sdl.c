@@ -298,6 +298,8 @@ void wsys_client_size(int *w, int *h) {
 
 int wsys_minimized(void) { return g_win && (SDL_GetWindowFlags(g_win) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)); }
 
+int wsys_foreground(void) { return g_win && SDL_GetKeyboardFocus() == g_win; }
+
 static void resize_window(void *arg) {
     const int *wh = arg;
     set_pixel_size(wh[0], wh[1]);

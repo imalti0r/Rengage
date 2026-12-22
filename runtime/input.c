@@ -59,7 +59,7 @@ static const SDL_GamepadButton pad_sdl[PAD_COUNT] = {
 // applied once. In a script with timed lines (a recording) the untimed ones belong before the world clock: they stop
 // when it starts, as the load ends at another tick in each run.
 // at, hold: ticks, or microseconds of the world clock when timed.
-typedef struct { uint64_t at, hold; int bit, stick, timed; int32_t x, y; int logged; char text[48]; } ScriptEv;
+typedef struct { uint64_t at, hold, host_ns; int bit, stick, timed; int32_t x, y; int logged, end_logged; char text[48]; } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
     {"ZL", B_ZL}, {"ZR", B_ZR}, {"PLUS", B_PLUS}, {"MINUS", B_MINUS}, {"LEFT", B_LEFT}, {"UP", B_UP}, {"RIGHT", B_RIGHT}, {"DOWN", B_DOWN},
@@ -123,11 +123,23 @@ static void script_apply(uint64_t *b, int32_t sl[2], int32_t sr[2]) {
         ScriptEv *e = &script_ev[i];
         if (e->timed ? w < 0 : script_mixed && w >= 0) continue;
         uint64_t now = e->timed ? (uint64_t)w : tick;
-        if (now < e->at || (now >= e->at + e->hold && (e->logged || !e->timed))) continue;
+        if (now < e->at || (now >= e->at + e->hold && (e->logged || !e->timed))) {
+            if (!e->end_logged && e->timed && e->logged && now >= e->at + e->hold) {
+                e->end_logged = 1;
+                uint64_t host_ns = kern_now_ns();
+                rt_log("input: script frame %llu at %.1f ms host %.3f ms: %s hold end, %.3f ms wall",
+                       (unsigned long long)fr, w / 1000.0, host_ns / 1e6, e->text,
+                       (host_ns > e->host_ns ? host_ns - e->host_ns : 0) / 1e6);
+            }
+            continue;
+        }
         if (!e->logged) {
             e->logged = 1;
-            if (e->timed) rt_log("input: script frame %llu at %.1f ms: %s", (unsigned long long)fr, w / 1000.0, e->text);
-            else rt_log("input: script frame %llu tick %llu: %s", (unsigned long long)fr, (unsigned long long)tick, e->text);
+            if (e->timed) {
+                e->host_ns = kern_now_ns();
+                rt_log("input: script frame %llu at %.1f ms host %.3f ms: %s", (unsigned long long)fr, w / 1000.0,
+                       e->host_ns / 1e6, e->text);
+            } else rt_log("input: script frame %llu tick %llu: %s", (unsigned long long)fr, (unsigned long long)tick, e->text);
         }
         if (e->stick) { int32_t *s = e->stick == 1 ? sl : sr; s[0] = e->x; s[1] = e->y; }
         else *b |= 1ull << e->bit;

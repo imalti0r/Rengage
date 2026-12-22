@@ -11,7 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "engage_timing.h"
 #include "gfx.h"
 #include "host.h"
 #include "nvn_api.h"
@@ -670,45 +669,69 @@ static uint64_t present_period(const win_t *o) {
     return (o->interval > 0 ? (uint64_t)o->interval : 1ull) * 1000000000ull / VSYNC_HZ;
 }
 
-// Experimental fixed-step counters for Engage high refresh. These count host-calculated
-// ticks only; no verified guest dispatch hook exists, so they never drive simulation.
-static EngageClock engage_logic_clock, engage_physics_clock;
-static uint64_t engage_timing_last_ns, engage_timing_wall0;
-static unsigned engage_timing_intervals, engage_timing_logic_ticks, engage_timing_physics_ticks;
+// Opt-in attribution of the Engage experimental frame rate (ENGAGE_TIMING_TRACE=1 with the
+// experimental cap): what the host can measure at the present boundary, with no pacing changes.
+static uint64_t engage_timing_wall0, engage_timing_ticks0, engage_timing_gpu0;
+static uint64_t engage_timing_acquire_ns;
+static unsigned engage_timing_presents, engage_timing_transitions;
+static int engage_timing_fg0, engage_timing_last_fg = -1;
 static int engage_timing_trace = -1;
 
-// Window length in presents after the first one, so every report covers the same 120 intervals
-// and `rate` is 120 divided by the wall time those intervals took.
+// Window length in presents, so every report covers the same 120 presents.
 #define ENGAGE_TIMING_WINDOW 120u
 
-static void engage_timing_present(uint64_t now) {
+static int engage_timing_on(void) {
     if (engage_timing_trace < 0) {
         const char *e = RT_ENGAGE ? getenv("ENGAGE_TIMING_TRACE") : NULL;
         engage_timing_trace = e && !strcmp(e, "1");
     }
-    if (!engage_timing_trace) return;   // counters exist only for the trace line
-    uint64_t delta = 0;
-    if (engage_timing_last_ns && now >= engage_timing_last_ns)
-        delta = now - engage_timing_last_ns;
-    else if (engage_timing_last_ns) {
-        // Host time went backwards: restart the window here instead of reporting a negative span.
-        engage_logic_clock.rem_ns = engage_physics_clock.rem_ns = 0;
-        engage_timing_last_ns = engage_timing_wall0 = now;
-        engage_timing_intervals = engage_timing_logic_ticks = engage_timing_physics_ticks = 0;
+    return engage_timing_trace;
+}
+
+static void engage_timing_reset(uint64_t now) {
+    engage_timing_wall0 = now;
+    engage_timing_presents = 1;
+    engage_timing_transitions = 0;
+    engage_timing_acquire_ns = 0;
+    engage_timing_ticks0 = gfx_vsync_ticks();
+    engage_timing_gpu0 = perf_gpu_busy_total();
+    engage_timing_fg0 = engage_timing_last_fg = gfx_window_foreground();
+}
+
+static void engage_timing_present(uint64_t now, uint64_t period, int interval) {
+    if (!engage_timing_on()) return;   // counters exist only for the trace line
+    int fg = gfx_window_foreground();
+    if (engage_timing_last_fg >= 0 && fg != engage_timing_last_fg) {
+        engage_timing_transitions++;
+        rt_log("engage experimental timing: foreground %d -> %d at %llu ns",
+               engage_timing_last_fg, fg, (unsigned long long)now);
+    }
+    engage_timing_last_fg = fg;
+    if (!engage_timing_wall0 || now < engage_timing_wall0) {   // first present, or time went backwards
+        engage_timing_reset(now);
         return;
     }
-    engage_timing_logic_ticks += engage_clock_advance(&engage_logic_clock, delta, 60);
-    engage_timing_physics_ticks += engage_clock_advance(&engage_physics_clock, delta, 30);
-    engage_timing_last_ns = now;
-    if (!engage_timing_wall0) engage_timing_wall0 = now;
-    if (++engage_timing_intervals < ENGAGE_TIMING_WINDOW) return;
-    double wall = now > engage_timing_wall0 ? (double)(now - engage_timing_wall0) * 1e-9 : 0.0;
-    double rate = wall > 0 ? (double)engage_timing_intervals / wall : 0.0;
-    rt_log("engage experimental timing: measured %.1f present fps over %u presents (%.3f s wall); "
-           "calculated logic ticks 60 Hz %u, calculated physics ticks 30 Hz %u (not applied to guest simulation)",
-           rate, engage_timing_intervals + 1, wall, engage_timing_logic_ticks, engage_timing_physics_ticks);
-    engage_timing_wall0 = now;
-    engage_timing_intervals = engage_timing_logic_ticks = engage_timing_physics_ticks = 0;
+    engage_timing_presents++;
+    if (engage_timing_presents < ENGAGE_TIMING_WINDOW) return;
+    double wall = (double)(now - engage_timing_wall0) * 1e-9;
+    double rate = wall > 0 ? (double)(engage_timing_presents - 1) / wall : 0.0;
+    double wait_ms = (double)engage_timing_acquire_ns * 1e-6 / (double)engage_timing_presents;
+    uint64_t gpu = perf_gpu_busy_total();
+    int gpu_avail = perf_gpu_stats != NULL && gpu > engage_timing_gpu0;
+    char gpu_text[64];
+    if (gpu_avail)
+        snprintf(gpu_text, sizeof gpu_text, "%.3f ms/frame",
+                 (double)(gpu - engage_timing_gpu0) * 1e-6 / (double)engage_timing_presents);
+    else
+        snprintf(gpu_text, sizeof gpu_text, "unavailable");
+    rt_log("engage experimental timing: measured %u presents in %.3f s (%.1f fps); foreground first %d last %d, "
+           "%u transitions; requested present period %.3f ms; guest present interval %d; acquire wait avg %.3f ms; "
+           "vsync ticks %llu; GPU busy %s",
+           engage_timing_presents, wall, rate, engage_timing_fg0, fg, engage_timing_transitions,
+           (double)period * 1e-6, interval, wait_ms,
+           (unsigned long long)(gfx_vsync_ticks() - engage_timing_ticks0), gpu_text);
+    engage_timing_wall0 = 0;   // the next present opens the next window
+    engage_timing_presents = 0;
 }
 
 // MacNativeGames nvn_pace.h: the present slot is the previous slot plus one period. Early: wait for the slot. Late by
@@ -745,7 +768,9 @@ NVN_API(nvnWindowAcquireTexture) {
     uint64_t at = idx < 4 ? o->avail[idx] : 0;
     if (at) {
         uint64_t p0 = perf_begin();
+        uint64_t t0 = engage_timing_on() ? kern_now_ns() : 0;
         sleep_until(at);
+        if (t0) engage_timing_acquire_ns += kern_now_ns() - t0;
         perf_end(PERF_PACE, p0);
     }
     // The sync means "the display no longer reads this image". Presents are copies queued in submit order, so it is
@@ -771,7 +796,7 @@ NVN_API(nvnQueuePresentTexture) {
     o->presents++;
     const tex_t *t = (const tex_t *)o->tex[idx];
     uint64_t period = present_period(o), now = kern_now_ns();
-    if (RT_ENGAGE && engage_experimental_hz() > 0) engage_timing_present(now);
+    if (RT_ENGAGE && engage_experimental_hz() > 0) engage_timing_present(now, period, o->interval);
     uint64_t slot = now + pace(&o->pace, now, period);
     gfx_backend()->present(t, o->crop, slot);
     o->ticket[idx] = o->presents;

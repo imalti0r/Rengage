@@ -123,6 +123,18 @@ class EngagePhysicsTest(unittest.TestCase):
                 self.assertLessEqual(written, allowed,
                                      f'the site wrote page words outside its own: {sorted(written - allowed)}')
 
+    def test_writes_stay_inside_page_bytes_92_to_119(self):
+        # +120 belongs to the fixed-step call site (engage_fixed); no physics store may reach it or anything after.
+        page = load().page
+        for off, (_, words) in sites(load()).items():
+            with self.subTest(site=hex(off)):
+                mu = run(words, page, off)
+                written = {delta for delta in range(0, 4096, 4) if word(mu.mem_read(page + delta, 4))}
+                for delta in written:
+                    self.assertGreaterEqual(delta, 92, f'the site wrote page byte {delta}')
+                    self.assertLessEqual(delta + 4, 120, f'the site wrote page byte {delta}')
+                self.assertNotIn(120, written, 'a physics store collides with the fixed-step call word')
+
     def test_timescale_site_records_the_argument_then_the_derived_step(self):
         from unicorn import arm64_const as a
 

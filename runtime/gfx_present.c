@@ -55,7 +55,7 @@ void gfx_window_focus_changed(int in) {
     oe_set_focus(in);                          // pinned to 1 by TOTK_ASSUME_FOCUS inside
     oe_push_message(OE_MSG_FOCUS_STATE_CHANGED);
     plat_inc32(&g_focus_msgs);
-    rt_log("gfx: window %s the focus", in ? "gained" : "lost");
+    rt_log("gfx: window %s the focus (foreground %d)", in ? "gained" : "lost", wsys_foreground());
 }
 
 // The window was closed: the process ends with it, as in MNG, once a save Commit still running in the background is
@@ -142,18 +142,20 @@ static int g_vs_started;
 static volatile int32_t g_vs_hz = VSYNC_HZ;   // the rate the thread runs at, fixed when it starts
 
 // The guest vsync event rate. It stays at 60 Hz for every game and for every normal Engage run, including the
-// explicit 30 fps setting (which keeps the shipping 60 Hz event): only an Engage experiment that asks for 90 or 120
-// FPS and opts in with ENGAGE_VSYNC_TEST=1 moves the event, so the guest sees the higher rate without changing the
-// frame-rate code (frame_rate.c) that this test is meant to check separately.
+// explicit 30 fps setting (which keeps the shipping 60 Hz event). An Engage selection of 90 or 120 FPS moves the
+// event by itself, with no environment variable; ENGAGE_EXPERIMENTAL_FPS=90 or 120 with ENGAGE_VSYNC_TEST=1 still
+// raises a 60 selection for tests and A/B runs. An explicit 30 selection stays 60 Hz. The frame-rate code
+// (frame_rate.c) makes the same decision separately.
 // fps, test, limit and fps60 are the raw setting strings; NULL means unset. A limit of "30", or the older
 // TOTK_FPS60=0 with no limit, is an explicit 30 fps request and keeps 60 Hz.
 static int vsync_rate_hz(int engage, const char *fps, const char *test, const char *limit, const char *fps60) {
-    if (!engage || !fps || !test || strcmp(test, "1")) return VSYNC_HZ;
-    int hz = !strcmp(fps, "90") ? 90 : !strcmp(fps, "120") ? 120 : 0;
-    if (!hz) return VSYNC_HZ;
+    if (!engage) return VSYNC_HZ;
     if (limit && !strcmp(limit, "30")) return VSYNC_HZ;
     if ((!limit || !*limit) && fps60 && !strcmp(fps60, "0")) return VSYNC_HZ;
-    return hz;
+    if (limit && (!strcmp(limit, "90") || !strcmp(limit, "120"))) return limit[0] == '9' ? 90 : 120;
+    if (!fps || !test || strcmp(test, "1")) return VSYNC_HZ;
+    int hz = !strcmp(fps, "90") ? 90 : !strcmp(fps, "120") ? 120 : 0;
+    return hz ? hz : VSYNC_HZ;
 }
 
 static void vsync_main(void *arg) {
@@ -196,8 +198,12 @@ static void vsync_ensure(void) {
         plat_xchg32(&g_vs_hz, hz);
         g_vs_start_ns = (int64_t)kern_now_ns();
         if (!plat_thread_spawn(vsync_main, NULL, "vsync", 0)) rt_fatal("gfx: cannot start the vsync thread");
-        if (hz != VSYNC_HZ) rt_log("gfx: experimental guest vsync at %d Hz (ENGAGE_EXPERIMENTAL_FPS=%s, ENGAGE_VSYNC_TEST=1)",
-                                   hz, hz == 90 ? "90" : "120");
+        if (hz != VSYNC_HZ) {
+            const char *limit = cfg_get("TOTK_FPS_LIMIT");
+            int from_setting = limit && (!strcmp(limit, "90") || !strcmp(limit, "120"));
+            rt_log("gfx: experimental guest vsync at %d Hz (%s)", hz,
+                   from_setting ? "from the frame-rate setting" : "ENGAGE_EXPERIMENTAL_FPS, ENGAGE_VSYNC_TEST=1");
+        }
     }
     plat_rmutex_unlock(&g_start_lock);
 }
@@ -227,6 +233,7 @@ uint64_t gfx_vsync_time_ns(uint64_t tick) { return (uint64_t)g_vs_start_ns + tic
 
 // ---- focus
 int gfx_window_focused(void) { return g_focused; }
+int gfx_window_foreground(void) { return wsys_foreground(); }
 unsigned gfx_window_focus_messages(void) { return (unsigned)g_focus_msgs; }
 
 // Present path (g_pl held): a settings change (cfg_version) reaches the window thread, which applies a changed size or

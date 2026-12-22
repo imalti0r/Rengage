@@ -88,18 +88,22 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual((root / 'profile/save/user/slot').read_bytes(), b'save/user/slot')
             self.assertNotEqual(ops.backup_saves(root), archive)
 
-    def test_launcher_frame_rate_offers_only_safe_30_and_60_rates(self):
+    def test_launcher_frame_rate_accepts_30_60_and_experimental_90_120(self):
         section, label, default, choices = ops.SETTINGS['fps_limit']
         self.assertEqual(section, 'frame rate')
         self.assertEqual(label, 'Frame rate limit')
         self.assertEqual(default, '60')
-        self.assertEqual(set(choices), {'30', '60'})
+        self.assertEqual(choices, {'30': '30 FPS', '60': '60 FPS',
+                                   '90': '90 FPS (experimental)', '120': '120 FPS (experimental)'})
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ops.write_settings(root, {'fps_limit': '60'})
-            self.assertEqual(ops.read_settings(root)['fps_limit'], '60')
+            for rate in ('30', '60', '90', '120'):
+                with self.subTest(rate=rate):
+                    ops.write_settings(root, {'fps_limit': rate})
+                    self.assertEqual(ops.read_settings(root)['fps_limit'], rate)
+            self.assertIn('[frame rate]', (root / 'engage.ini').read_text())
             before = (root / 'engage.ini').read_bytes()
-            for unsafe in ('90', '120', '144', 'display'):
+            for unsafe in ('40', '45', '144', 'display'):
                 with self.subTest(rate=unsafe):
                     with self.assertRaises(ValueError):
                         ops.write_settings(root, {'fps_limit': unsafe})

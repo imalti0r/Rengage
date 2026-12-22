@@ -17,11 +17,13 @@ import patches
 from lifter import Lifter
 
 TABLE = ROOT / 'recomp/patches-engage-v200.txt'
-GETTER_B = 0x250cfb4      # tail branch of GameTime.get_VsyncFixedTime into the vsync getter
-GETTER_BL = 0x250d010     # call to the same getter, patched to return the step in W0
-VSYNC_GETTER = 0x32f9280  # main+032f9280, the method both sites reach
-STEP = 84                 # patch page offset the replacement reads
+GETTER_B = 0x250cfb4      # tail branch of App.GameTime.get_VsyncFixedCount into the vsync-count icall
+GETTER_BL = 0x250d010     # call in get_VsyncFixedTime to the count getter, patched to return the step in W0
+VSYNC_GETTER = 0x32f9280  # main+032f9280, the icall both sites originally reach
+STEP = 84                 # patch page offset the replacements read
 PUBLISHED = 88            # patch page offset the tail replacement writes
+CALLED = 120              # patch page offset the call replacement writes
+STEP_VALUES = (0, 1, 2)
 
 
 def table():
@@ -30,6 +32,11 @@ def table():
 
 def page_word(offset):
     return 0xb9400000 | ((offset // 4) << 10) | (16 << 5)
+
+
+def store_word(offset):
+    """STR W0, [X16, #offset] as an unsigned-offset 32-bit store."""
+    return 0xb9000000 | ((offset // 4) << 10) | (16 << 5) | 0
 
 
 def branch_target(word, at):
@@ -49,16 +56,19 @@ class TableTest(unittest.TestCase):
     def test_sites_are_the_verified_words(self):
         t = table()
         index = t.sets.index(('engage_fixed', 'TOTK_ENGAGE_FIXED', 0))
+        self.assertEqual(store_word(PUBLISHED), 0xb9005a00)
+        self.assertEqual(store_word(CALLED), 0xb9007a00)
+        self.assertEqual(page_word(CALLED), 0xb9407a00)
         for offset, original, replacement in (
-                (GETTER_B, 0x1437b0b3, [('page', 16), page_word(STEP), 0xb9000000 | (PUBLISHED // 4) << 10 | (16 << 5), 0xD65F03C0]),
-                (GETTER_BL, 0x9437b09c, [('page', 16), page_word(STEP)])):
+                (GETTER_B, 0x1437b0b3, [('page', 16), page_word(STEP), store_word(PUBLISHED), 0xD65F03C0]),
+                (GETTER_BL, 0x9437b09c, [('page', 16), page_word(STEP), store_word(CALLED)])):
             with self.subTest(site=hex(offset)):
                 patch_set, words, want = t.sites['main'][offset]
                 self.assertEqual(patch_set, index)
                 self.assertEqual(want, original)
                 self.assertEqual(words, replacement)
                 # The original is the branch the guard relies on: an unconditional branch (B) or a call (BL)
-                # to the vsync getter, not an unrelated word.
+                # to the vsync-count icall, not an unrelated word.
                 self.assertEqual(branch_target(original, offset), VSYNC_GETTER)
                 self.assertEqual(original >> 26 in (0x05, 0x25), True)
                 self.assertEqual(bool(original >> 31), offset == GETTER_BL)
@@ -77,9 +87,14 @@ class TableTest(unittest.TestCase):
                              f'{offset:#x} must not join the fixed-tick set')
 
     def test_page_words_do_not_collide(self):
-        # +64..75 are the Engage output/scene words (patches.py); the step and its published copy sit above them.
+        # +64..75 are the Engage output/scene words (patches.py); the step and its published copies sit above them.
         self.assertGreaterEqual(STEP, 76)
-        self.assertLessEqual(PUBLISHED + 4, 4096)
+        self.assertLessEqual(CALLED + 4, 4096)
+        # The observational physics words are 92..119; +120 is the first word after them.
+        self.assertEqual(CALLED, 120)
+        self.assertGreaterEqual(CALLED, 120)
+        self.assertGreater(PUBLISHED, STEP)
+        self.assertNotEqual(PUBLISHED, CALLED)
 
     def test_adrp_reaches_the_patch_page(self):
         t = table()
@@ -130,6 +145,7 @@ class UnicornTest(unittest.TestCase):
         mu.mem_write(VSYNC_GETTER, struct.pack('<I', 0xD65F03C0))
         mu.mem_write(page + STEP, struct.pack('<I', 0x1234))
         mu.mem_write(page + PUBLISHED, struct.pack('<I', 0xdead))
+        mu.mem_write(page + CALLED, struct.pack('<I', 0xbeef))
         return mu, page
 
     def test_tail_branch_returns_the_step_and_keeps_the_return(self):
@@ -137,20 +153,29 @@ class UnicornTest(unittest.TestCase):
         t = table()
         code = t.for_module('main', 0)[GETTER_B][1]
         self.assertEqual(len(code), 4)
-        mu, page = self.machine()
-        mu.mem_write(GETTER_B, struct.pack('<4I', *code))
-        # LR points at the instruction after the sequence, so the RET lands on `until` and stops.
-        mu.reg_write(a.UC_ARM64_REG_X30, GETTER_B + 16)
-        mu.reg_write(a.UC_ARM64_REG_SP, 0x3000)
-        mu.emu_start(GETTER_B, GETTER_B + 16)
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0) & 0xffffffff, 0x1234)
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X16), page, 'the ADRP reaches the patch page')
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_PC), GETTER_B + 16, 'the sequence ends in RET, not a branch')
-        self.assertEqual(struct.unpack('<I', mu.mem_read(page + PUBLISHED, 4))[0], 0x1234)
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X30), GETTER_B + 16,
-                         'the replacement must not touch the return address')
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_SP), 0x3000)
-        self.assertEqual(struct.unpack('<I', mu.mem_read(page + STEP, 4))[0], 0x1234, 'the step is read, not written')
+        for step in STEP_VALUES:
+            with self.subTest(step=step):
+                mu, page = self.machine()
+                mu.mem_write(page + STEP, struct.pack('<I', step))
+                mu.mem_write(GETTER_B, struct.pack('<4I', *code))
+                # LR points at the instruction after the sequence, so the RET lands on `until` and stops.
+                mu.reg_write(a.UC_ARM64_REG_X0, 0x5555)
+                mu.reg_write(a.UC_ARM64_REG_X30, GETTER_B + 16)
+                mu.reg_write(a.UC_ARM64_REG_SP, 0x3000)
+                mu.emu_start(GETTER_B, GETTER_B + 16)
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0) & 0xffffffff, step, 'W0 returns the step')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X16), page, 'the ADRP reaches the patch page')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_PC), GETTER_B + 16,
+                                 'the sequence ends in RET, not a branch')
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + PUBLISHED, 4))[0], step,
+                                 '+88 holds the step the tail site returned')
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + CALLED, 4))[0], 0xbeef,
+                                 'the tail site does not write the call site word')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X30), GETTER_B + 16,
+                                 'the replacement must not touch the return address')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_SP), 0x3000)
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + STEP, 4))[0], step,
+                                 'the step is read, not written')
 
     def test_tail_branch_original_still_branches_to_the_getter(self):
         from unicorn import arm64_const as a
@@ -165,15 +190,39 @@ class UnicornTest(unittest.TestCase):
         from unicorn import arm64_const as a
         t = table()
         code = t.for_module('main', 0)[GETTER_BL][1]
-        self.assertEqual(len(code), 2, 'a call replacement is the adrp plus the load, with no ret')
+        self.assertEqual(len(code), 3, 'a call replacement is adrp, the load and one store, with no ret')
+        for step in STEP_VALUES:
+            with self.subTest(step=step):
+                mu, page = self.machine()
+                mu.mem_write(page + STEP, struct.pack('<I', step))
+                mu.mem_write(GETTER_BL, struct.pack('<3I', *code))
+                mu.reg_write(a.UC_ARM64_REG_X0, 0xffff)
+                mu.reg_write(a.UC_ARM64_REG_X16, 0)
+                mu.reg_write(a.UC_ARM64_REG_X30, 0x2f00)
+                mu.reg_write(a.UC_ARM64_REG_SP, 0x3000)
+                mu.emu_start(GETTER_BL, GETTER_BL + 12)
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0) & 0xffffffff, step, 'W0 returns the step')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X16), page, 'the ADRP reaches the patch page')
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + CALLED, 4))[0], step,
+                                 '+120 holds the step the call site returned')
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + PUBLISHED, 4))[0], 0xdead,
+                                 'the call site does not write the tail site word')
+                self.assertEqual(struct.unpack('<I', mu.mem_read(page + STEP, 4))[0], step,
+                                 'the step is read, not written')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_PC), GETTER_BL + 12,
+                                 'execution continues after the call site')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X30), 0x2f00, 'no call is made, so LR is untouched')
+                self.assertEqual(mu.reg_read(a.UC_ARM64_REG_SP), 0x3000)
+
+    def test_call_site_original_still_calls_the_getter(self):
+        from unicorn import arm64_const as a
+        t = table()
+        original = t.sites['main'][GETTER_BL][2]
         mu, _ = self.machine()
-        mu.mem_write(GETTER_BL, struct.pack('<2I', *code))
-        mu.reg_write(a.UC_ARM64_REG_X0, 0xffff)
-        mu.reg_write(a.UC_ARM64_REG_X30, 0x2f00)
-        mu.emu_start(GETTER_BL, GETTER_BL + 8)
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X0) & 0xffffffff, 0x1234)
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_PC), GETTER_BL + 8, 'execution continues after the call site')
-        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X30), 0x2f00, 'no call is made, so LR is untouched')
+        mu.mem_write(GETTER_BL, struct.pack('<I', original))
+        mu.emu_start(GETTER_BL, VSYNC_GETTER, count=1)
+        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_PC), VSYNC_GETTER)
+        self.assertEqual(mu.reg_read(a.UC_ARM64_REG_X30), GETTER_BL + 4, 'the original call links past the site')
 
 
 class LiftedShapeTest(unittest.TestCase):
@@ -188,7 +237,7 @@ class LiftedShapeTest(unittest.TestCase):
         return gen.Emitter(mod, {0x1000, target}, t.for_module('main', 0))
 
     def test_off_and_on_arms_keep_the_original_flow(self):
-        e = self.emitter([('page', 16), page_word(STEP), 0xb9000000 | (PUBLISHED // 4) << 10 | (16 << 5), 0xD65F03C0])
+        e = self.emitter([('page', 16), page_word(STEP), store_word(PUBLISHED), 0xD65F03C0])
         code = gen.chunk_text('synthetic', 0, e, [(0x1000, 0x1008)])
         self.assertIn('if (rt_patch_on[0])', code)
         self.assertIn('} else {', code)

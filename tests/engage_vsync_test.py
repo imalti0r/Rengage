@@ -15,11 +15,11 @@ SOURCE = ROOT / 'runtime/gfx_present.c'
 DEFAULT_CC = ROOT / 'toolchain/engage/llvm/bin/clang.exe'
 
 
-def extract_function(text, name):
+def extract_function(text, name, source=SOURCE):
     """The definition of `name` (its return type included) with its body, by brace matching."""
-    start = re.search(r'^[ \t]*static [^\n;{}]*\b' + name + r'\s*\(', text, re.M)
+    start = re.search(r'^[ \t]*(?:static[ \t]+)?[A-Za-z_][^\n;{}]*\b' + re.escape(name) + r'\s*\([^\n;{}]*\)\s*\{', text, re.M)
     if not start:
-        raise AssertionError(f'{name} is not defined in {SOURCE}')
+        raise AssertionError(f'{name} is not defined in {source}')
     opened = text.index('{', start.start())
     depth = 0
     for index in range(opened, len(text)):
@@ -29,7 +29,7 @@ def extract_function(text, name):
             depth -= 1
             if depth == 0:
                 return text[start.start():index + 1]
-    raise AssertionError(f'{name} has no closing brace in {SOURCE}')
+    raise AssertionError(f'{name} has no closing brace in {source}')
 
 
 class EngageVsyncTest(unittest.TestCase):
@@ -53,6 +53,7 @@ class EngageVsyncTest(unittest.TestCase):
 
         cls.temp = tempfile.TemporaryDirectory()
         work = Path(cls.temp.name)
+        cls.cc = cc
         cls.exe = work / 'vsync.exe'
         (work / 'test.c').write_text(
             '#include <stdio.h>\n'
@@ -123,6 +124,87 @@ class EngageVsyncTest(unittest.TestCase):
 
     def test_selection_is_logged(self):
         self.assertIn('experimental guest vsync at %d Hz', self.source)
+        self.assertIn('from the frame-rate setting', self.source)
+
+    def test_setting_selects_the_rate_without_environment(self):
+        """A 90 or 120 setting moves the guest vsync with no environment variable."""
+        for limit in ('90', '120'):
+            with self.subTest(limit=limit):
+                self.assertEqual(self.rate(1, None, None, limit=limit), int(limit))
+                self.assertEqual(self.rate(1, '30', '0', limit=limit), int(limit))
+                self.assertEqual(self.rate(1, '120' if limit == '90' else '90', None, limit=limit), int(limit))
+
+    def test_setting_30_stays_at_60_even_with_environment(self):
+        for fps in ('90', '120'):
+            with self.subTest(fps=fps):
+                self.assertEqual(self.rate(1, fps, '1', limit='30'), 60)
+                self.assertEqual(self.rate(1, fps, '1', fps60='0'), 60)
+                self.assertEqual(self.rate(1, fps, '1', limit='', fps60='0'), 60)
+
+    def test_setting_60_keeps_60_without_environment(self):
+        self.assertEqual(self.rate(1, None, None, limit='60'), 60)
+        self.assertEqual(self.rate(1, '30', '0', limit='60'), 60)
+
+    def run_c(self, text, name):
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp)
+            source = work / 'test.c'
+            exe = work / name
+            source.write_text(text, encoding='utf-8')
+            result = subprocess.run([self.cc, '-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror',
+                                     str(source), '-o', str(exe)], capture_output=True, text=True)
+            if result.returncode:
+                raise RuntimeError(result.stdout + result.stderr)
+            return subprocess.check_output([str(exe)], encoding='utf-8').split()
+
+    def test_foreground_query_win32(self):
+        """wsys_foreground is true only when the window owns GetForegroundWindow."""
+        text = (ROOT / 'runtime/gfx_window_win.c').read_text(encoding='utf-8')
+        helper = extract_function(text, 'wsys_foreground', ROOT / 'runtime/gfx_window_win.c')
+        self.assertEqual(self.run_c(
+            '#include <stdio.h>\n'
+            'static long g_hwnd, foreground;\n'
+            'static long GetForegroundWindow(void) { return foreground; }\n'
+            f'{helper}\n'
+            'int main(void) {\n'
+            '    g_hwnd = 0; foreground = 0; printf("%d\\n", wsys_foreground());\n'
+            '    g_hwnd = 7; foreground = 9; printf("%d\\n", wsys_foreground());\n'
+            '    g_hwnd = 7; foreground = 7; printf("%d\\n", wsys_foreground());\n'
+            '    return 0;\n'
+            '}\n', 'fg_win.exe'), ['0', '0', '1'])
+
+    def test_foreground_query_sdl(self):
+        """wsys_foreground is true only when the window has SDL's keyboard focus."""
+        text = (ROOT / 'runtime/gfx_window_sdl.c').read_text(encoding='utf-8')
+        helper = extract_function(text, 'wsys_foreground', ROOT / 'runtime/gfx_window_sdl.c')
+        self.assertEqual(self.run_c(
+            '#include <stdio.h>\n'
+            'static void *g_win, *focus;\n'
+            'static void *SDL_GetKeyboardFocus(void) { return focus; }\n'
+            f'{helper}\n'
+            'int main(void) {\n'
+            '    int a, b;\n'
+            '    g_win = 0; focus = 0; printf("%d\\n", wsys_foreground());\n'
+            '    g_win = &a; focus = &b; printf("%d\\n", wsys_foreground());\n'
+            '    g_win = &a; focus = &a; printf("%d\\n", wsys_foreground());\n'
+            '    return 0;\n'
+            '}\n', 'fg_sdl.exe'), ['0', '0', '1'])
+
+    def test_foreground_forwarding_and_focus_log(self):
+        """gfx_window_foreground forwards to wsys_foreground; the focus log reports the foreground state."""
+        helper = extract_function(self.source, 'gfx_window_foreground')
+        self.assertEqual(self.run_c(
+            '#include <stdio.h>\n'
+            'static int fg;\n'
+            'static int wsys_foreground(void) { return fg; }\n'
+            f'{helper}\n'
+            'int main(void) {\n'
+            '    fg = 0; printf("%d\\n", gfx_window_foreground());\n'
+            '    fg = 1; printf("%d\\n", gfx_window_foreground());\n'
+            '    return 0;\n'
+            '}\n', 'fg_fwd.exe'), ['0', '1'])
+        self.assertIn('the focus (foreground %d)', self.source)
+        self.assertIn('wsys_foreground()', self.source)
 
 
 if __name__ == '__main__':

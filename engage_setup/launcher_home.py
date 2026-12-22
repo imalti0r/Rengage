@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from PIL import Image, ImageOps, ImageTk
+from . import launcher as ops
 from .i18n import tr
 from .launcher_controls import BG, GOLD, INK, MUTED, PANEL, Button, Card, rgb
 from .launcher_typography import UI_FONT
@@ -201,7 +202,8 @@ class Home(ttk.Frame):
 
     def set_summary(self, values, mods):
         # Engage: the window size is the game resolution; DLSS or FSR then produces that picture
-        self.display.set(f"{values.get('window_size', '1920x1080').replace('x', ' × ')}   ·   "
-                         f"{values.get('fps_limit', '60')} FPS")
+        rate = values.get('fps_limit', '60')
+        rate_text = ops.SETTINGS['fps_limit'][3].get(rate, rate + ' FPS')
+        self.display.set(f"{values.get('window_size', '1920x1080').replace('x', ' × ')}   ·   {tr(rate_text)}")
         enabled = [m for m in mods if m.enabled and not m.problem]
         self.mod_count.set(tr('{count} enabled').format(count=len(enabled)))

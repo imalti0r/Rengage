@@ -615,11 +615,14 @@ static void row_game_lang(void) {
 // The frame limit (frame_rate.c): unset, the older fps60 = 0 still means 30. The monitor choice shows the rate it gives.
 static void row_fps_limit() {
     if (rt_game_id == 1) {
-        static const char *const vals[] = {"30", "60"};
-        const char *names[] = {menu_text(UI_MENU_FPS_30), menu_text(UI_MENU_FPS_60)};
+        static const char *const vals[] = {"30", "60", "90", "120"};
+        const char *names[] = {menu_text(UI_MENU_FPS_30), menu_text(UI_MENU_FPS_60),
+                               menu_text(UI_MENU_FPS_90_EXPERIMENTAL), menu_text(UI_MENU_FPS_120_EXPERIMENTAL)};
         const char *set = cfg_get("TOTK_FPS_LIMIT"), *old = cfg_get("TOTK_FPS60");
         int cur = (set && !strcmp(set, "30")) || ((!set || !*set) && old && !strcmp(old, "0")) ? 0 : 1;
-        opt_choice_list("TOTK_FPS_LIMIT", UI_MENU_FPS_LIMIT, vals, names, 2, UI_MENU_ENGAGE_FPS_DESC, cur,
+        for (int i = 2; i < 4; i++)
+            if (set && !strcmp(set, vals[i])) cur = i;
+        opt_choice_list("TOTK_FPS_LIMIT", UI_MENU_FPS_LIMIT, vals, names, 4, UI_MENU_ENGAGE_FPS_DESC, cur,
                         menu_text(UI_MENU_AFTER_RESTART));
         return;
     }

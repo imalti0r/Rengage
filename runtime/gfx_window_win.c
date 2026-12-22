@@ -378,6 +378,8 @@ void wsys_client_size(int *w, int *h) {
 
 int wsys_minimized(void) { return IsIconic(g_hwnd) != 0; }
 
+int wsys_foreground(void) { return g_hwnd && GetForegroundWindow() == g_hwnd; }
+
 void wsys_resize(int cw, int ch) {
     int ow, oh;
     outer_size(g_hwnd, cw, ch, &ow, &oh);

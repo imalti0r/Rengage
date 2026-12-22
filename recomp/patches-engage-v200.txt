@@ -51,21 +51,28 @@ site engage_output main 00a65e7c 5280f002 @page:x16 b9404202
 site engage_output main 00a67090 a9434ff4 @page:x16 b9404208 b9000288 b9404608 b9000268 a9434ff4
 
 # Marker set only, with no sites of its own: its presence tells runtime/frame_rate.c that the fps60 exploration sites
-# read the page's +76/+80 deltas, so it may write them. ENGAGE_VSYNC_TEST=1 selects the deltas for the frame rate the
-# session runs at; without it the page keeps zero and every site behaves exactly as the 60 Hz patch above.
+# read the page's +76/+80 deltas, so it may write them. The runtime writes the deltas for the frame rate the session
+# runs at when that rate is 90 or 120: selected as the frame-rate limit (no environment variable needed), or raised
+# from a 60 selection by ENGAGE_EXPERIMENTAL_FPS together with ENGAGE_VSYNC_TEST=1. At 30 or 60 the page keeps zero
+# and every site behaves exactly as the 60 Hz patch above.
 set engage_motion TOTK_ENGAGE_MOTION 0
-# Unity's fixed-tick clock. GameTime.get_VsyncFixedTime (IL2CPP Assembly-CSharp method 61124,
-# metadata token row 11541) starts at main+0250cfb0 with `mov x0, xzr` and then tail-branches
-# into the vsync-count getter at main+032f9280, so the count itself becomes the fixed
-# timestep. 96 direct callers reach that getter through the call at main+0250d010.
+# Unity's fixed-tick clock. App.GameTime.get_VsyncFixedCount (IL2CPP method 61124, metadata token
+# 0x06002d15) starts at main+0250cfb0 and tail-branches at main+0250cfb4 into the Unity vsync-count
+# icall at main+032f9280; 97 direct callers reach it. App.GameTime.get_VsyncFixedTime (method 61125,
+# token 0x06002d16) sits at main+0250cfc0, calls the count getter at main+0250d010, multiplies the
+# result by 1/60 and has two real callers. The game sets a fixed count of only 0, 1 or 2 (SetVsyncCount
+# passes 2 in its native 30 FPS mode), and its callers use the count as a duration (count/60 s), a
+# saturating step or a loop count, never as a boolean, so the supported step values are 0, 1 and 2.
 #
-# Set on: the tail branch reads the step the runtime publishes at patch page +84, copies it to
-# +88 and returns, instead of branching to the count. The call site returns the same step in
-# W0 and continues after the call. Set off: both sites run their original words, so the
-# game's own clock is untouched. The set stays off until the runtime writes +84.
+# Page contract: +84 is the step the next frame consumes (0..2); +88 is what the tail-branch site
+# returned; +120 is what the call site returned. The host resets +88 and +120 to 0xffffffff every
+# present. Set on: the tail branch reads +84, copies it to +88 and returns it in W0 instead of
+# branching to the count; the call site returns +84 in W0, stores that W0 to [x16, #120] and continues
+# after the call. Set off: both sites run their original words, so the game's own clock is untouched.
+# The set stays off until the runtime writes +84.
 set engage_fixed TOTK_ENGAGE_FIXED 0
 site engage_fixed main 0250cfb4 1437b0b3 @page:x16 b9405600 b9005a00 d65f03c0
-site engage_fixed main 0250d010 9437b09c @page:x16 b9405600
+site engage_fixed main 0250d010 9437b09c @page:x16 b9405600 b9007a00
 # Observational Unity physics diagnostics, no behaviour change: each site keeps its original word and only adds
 # stores into the patch page. GameTime.UpdateTimeScale records the argument it was called with (+96) and the
 # fixedDeltaTime it derives from it (+92). The five FixedUpdate entry sites count their own entries (+100..+116),
