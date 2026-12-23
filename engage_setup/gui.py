@@ -6,7 +6,7 @@ strip of the cathedral artwork, and the form below it asks for one source of gam
 or the base game and the 2.0.0 update given separately. Setup runs the Engage pipeline as a subprocess and shows
 its events.
 
-Wording that the upstream catalog does not carry lives in TEXT below (English and Chinese). Every ttk
+The wizard and launcher share the catalogs in engage_setup/locales. Every ttk
 style is prefixed with "Setup" so a wizard opened from the launcher never restyles the launcher itself.
 """
 import argparse
@@ -19,9 +19,10 @@ from tkinter import filedialog, messagebox, ttk
 
 from installer.gui import App as BaseApp, fix_tcl_paths
 from installer.guilogic import (DONE, FAILED, PENDING, RUNNING, SKIPPED, Model,
-                                amount, default_game_language, load_texts)
-from .i18n import LANGUAGES, load_language
-from .model import Catalog as EngageCatalog, FIELDS, TEXT_ZH, Form, layout
+                                amount)
+from installer import ini
+from .i18n import LANGUAGES, load_language, save_language, set_language, tr
+from .model import Catalog, FIELDS, Form, layout
 
 try:
     from PIL import Image, ImageOps, ImageTk
@@ -44,136 +45,8 @@ WARN = '#e0b25c'
 NOTICE_BG = '#2a2413'
 NOTICE_FG = '#e8cf9a'
 
-# Window wording the installer catalog does not carry. Keys are the English text ids used below.
-TEXT = {
-    'en': {
-        'stage_files': 'Choose files',
-        'install': 'Install',
-        'ready': 'Done',
-        'files': 'Game files',
-        'merged': 'Merged XCI',
-        'separate': 'Individual files',
-        'destination': 'Install location',
-        'extras': 'Optional extras (DLC)',
-        'banner_title': 'Install Engage',
-        'banner_note': 'First install: 20–60 min · 40 GiB free',
-    },
-    'zh-Hans': {
-        'stage_files': '选择文件',
-        'install': '安装',
-        'ready': '完成',
-        'files': '游戏文件',
-        'merged': '合并 XCI',
-        'separate': '分开提供',
-        'destination': '安装位置',
-        'extras': '可选内容（DLC）',
-        'banner_title': '安装 Engage',
-        'banner_note': '首次安装约需 20–60 分钟，请预留 40 GiB 空间。',
-    },
-}
-
-# The three wizard stages, in the order the left rail numbers them.
 RAIL_ROWS = (('form', 'stage_files'), ('run', 'install'), ('finish', 'ready'))
-
-# Chinese for the catalog ids this window shows. model.py keeps only Engage-specific overrides over the
-# English catalog, so the shared installer wording is filled in here instead of inheriting TotK's text.
-ZH = {
-    'ui.browse': '浏览…',
-    'ui.dest': '安装文件夹',
-    'ui.game_language': '游戏语言',
-    'ui.pick_game': '选择本体游戏文件',
-    'ui.pick_update': '选择 2.0.0 更新文件',
-    'ui.pick_keys': '选择 prod.keys',
-    'ui.pick_dest': '选择安装文件夹',
-    'ui.type_game': '游戏文件（NSP、XCI）',
-    'ui.type_nsp': 'NSP 文件',
-    'ui.type_keys': '密钥文件（*.keys）',
-    'ui.type_all': '所有文件',
-    'ui.cancel': '取消',
-    'ui.cancelling': '正在取消…',
-    'ui.show_log': '显示日志',
-    'ui.hide_log': '隐藏日志',
-    'ui.close': '关闭',
-    'ui.back': '返回',
-    'ui.open_folder': '打开文件夹',
-    'ui.running_install': '正在安装',
-    'ui.running_resume': '正在继续之前的安装',
-    'ui.running_update': '正在更新安装',
-    'ui.state_started': '已开始',
-    'ui.state_done': '完成',
-    'ui.state_skipped': '跳过',
-    'ui.state_pending': '等待中',
-    'ui.state_running': '进行中',
-    'ui.state_failed': '失败',
-    'ui.result_ok': '游戏已就绪',
-    'ui.result_failed': '安装失败',
-    'ui.result_cancelled': '安装已取消',
-    'ui.cancelled_text': '已完成的步骤会保留。用同一个文件夹重新运行安装器即可继续。',
-    'ui.log_file': '日志文件：{path}',
-    'ui.process_died': '安装意外停止（返回码 {code}）。',
-    'ui.space_one': '{path} 需要 {need} GB 可用空间（当前 {free} GB）。',
-    'ui.space_two': '{path} 需要 {need} GB 可用空间（当前 {free} GB）；{temp} 需要 {temp_need} GB（当前 {temp_free} GB）。',
-    'ui.amount_bytes': '{done} / {total} GB',
-    'ui.amount_chunks': '{done} / {total} 个分块',
-    'ui.amount_objects': '{done} / {total} 个文件',
-    'ui.amount_shaders': '{done} / {total} 个着色器',
-    'ui.amount_other': '{done} / {total} {unit}',
-    'ui.seconds': '{n} 秒',
-    'step.check': '检查计算机与游戏文件',
-    'step.extract': '提取游戏',
-    'step.lift': '把游戏代码翻译为 C',
-    'step.compile': '编译 Engage',
-    'step.prepare': '检查并完成',
-    'step.cleanup': '清理',
-    'phase.check.host': '检查处理器和显卡',
-    'phase.check.verify': '检查已安装的文件',
-    'phase.check.verify_romfs': '检查已安装的游戏数据',
-    'phase.check.inputs': '用密钥打开游戏文件',
-    'phase.check.versions': '检查游戏版本',
-    'phase.extract.copy': '复制游戏数据',
-    'phase.extract.exefs': '提取游戏代码',
-    'phase.extract.index': '校验游戏数据',
-    'phase.extract.diagnose': '查找损坏的游戏文件',
-    'phase.lift.discover': '查找函数',
-    'phase.lift.emit': '写入 C 代码',
-    'phase.cleanup.temp': '删除临时文件',
-    'phase.cleanup.ini': '写入 engage.ini',
-    'cleanup.ini_failed': '无法写入 engage.ini：{detail}',
-    'check.inputs_needed': '需要游戏文件：请选择本体、2.0.0 更新和 prod.keys。',
-    'check.update_is_base': '更新文件里是本体游戏。请选择 2.0.0 更新 NSP。',
-}
-
-# The shared English catalog carries the same TotK wording in the few messages this window shows.
-EN = {
-    'phase.cleanup.ini': 'Writing engage.ini',
-    'cleanup.ini_failed': 'engage.ini cannot be written: {detail}',
-    'check.inputs_needed': 'The game files are needed: choose the base game, the 2.0.0 update and prod.keys.',
-    'check.update_is_base': 'The update file holds a base game. Choose the 2.0.0 update NSP.',
-}
-
-
-# The shared catalog's Chinese is the inherited TotK text. It is used as a fallback for the common messages this
-# window shows, minus the entries that name the other game, so no TotK wording reaches an Engage window.
 TOTK_WORDING = ('王国之泪', '塞尔达', 'Tears of the Kingdom', 'TotK', 'totk')
-
-
-def chinese_fallback():
-    """The shared installer's Chinese text without the entries that speak about TotK."""
-    return {id: text for id, text in load_texts('zh-Hans').items()
-            if not any(name in text for name in TOTK_WORDING)}
-
-
-class Catalog(EngageCatalog):
-    """The Engage catalog plus the shared installer wording this window shows in Chinese."""
-
-    def set_language(self, lang):
-        super().set_language(lang)
-        self.texts.update(EN)
-        if lang == 'zh-Hans':
-            # model.py merges its own Chinese over the English catalog only, so the common messages would stay
-            # English. The filtered shared Chinese fills them; English remains the last resort for anything it
-            # lacks, and the ids this window owns win over both.
-            self.texts = {**self.texts, **chinese_fallback(), **TEXT_ZH, **ZH}
 
 
 class App(BaseApp):
@@ -186,7 +59,7 @@ class App(BaseApp):
 
     def __init__(self, root, ui_lang, layout, run_args=None):
         self.root, self.layout = root, layout
-        self.ui_lang = ui_lang if ui_lang in TEXT else 'en'
+        self.ui_lang = ui_lang if ui_lang in LANGUAGES else 'en'
         self.cat = self.catalog_type(ui_lang)
         self.model = Model()
         self.process = None
@@ -194,7 +67,7 @@ class App(BaseApp):
         self.run_args = run_args or {}   # extra CLI options for tests: temp, verify
         self.log_entries = []            # events and raw lines of the run, rendered by render_log
         self.bound = []                  # (widget, option, id, params) retranslated on a language switch
-        self.chrome = []                 # (widget, key) wording from TEXT above
+        self.chrome = []                 # (widget, key) wizard wording
         self.card_heads = []
         self.extras_open = False
         self.log_open = False
@@ -210,7 +83,9 @@ class App(BaseApp):
         self.vars = {n: tk.StringVar() for n in ('base', 'update', 'keys', 'dest')}
         self.vars['lang'] = tk.StringVar()
         self.ui_var = tk.StringVar(value=self.cat.lang)
-        self.lang_code = default_game_language(ui_lang)
+        # Only suggest languages supported by the game's own language selector.
+        from .launcher import SETTINGS
+        self.lang_code = self.ui_lang if self.ui_lang in SETTINGS['lang'][3] else 'en-US'
         self.lang_touched = False
 
         root.title(self.cat('ui.title'))
@@ -247,7 +122,7 @@ class App(BaseApp):
         return int(round(value * self.dpi))
 
     def t(self, key):
-        return TEXT.get(self.ui_lang, TEXT['en']).get(key) or TEXT['en'].get(key, key)
+        return self.cat('wizard.' + key)
 
     def load_font(self):
         try:
@@ -371,6 +246,10 @@ class App(BaseApp):
             return
         self.ui_var.set(wanted)
         self.switch_language()
+        if hasattr(self, 'on_language'):
+            self.on_language(self.ui_lang)
+        else:
+            save_language(self.ui_lang)
 
     def build_banner(self):
         """A compact strip of the cathedral above the form: the title and the time and space it needs."""
@@ -531,12 +410,20 @@ class App(BaseApp):
         self.root.geometry(f'{width}x{height}')
         self.sync_scroll()
 
+    def selected_lang(self):
+        # The labels change with the UI, but the order of the codes does not.
+        index = self.lang_box.current()
+        return ini.LANGUAGES[index] if index >= 0 else self.lang_code
+
     def switch_language(self):
-        previous = self.ui_lang
-        self.ui_lang = self.ui_var.get() if self.ui_var.get() in TEXT else 'en'
-        super().switch_language()
-        if self.ui_lang != previous:
-            self.rebuild_rail()
+        self.lang_code = self.selected_lang()
+        self.cat.set_language(self.ui_var.get())
+        self.ui_lang = self.cat.lang
+        self.retext()
+        self.rebuild_rail()
+        if self.form_error.cget('text'):
+            self.show_error(' '.join(self.cat(p) for p in self.source_problems(self.form())))
+        self.fit()
 
     def retext(self):
         super().retext()
@@ -720,9 +607,10 @@ class App(BaseApp):
         if name == 'dest':
             return self.pick_dest()
         if name == 'firmware':
-            path = filedialog.askdirectory(parent=self.root, title='Choose the extracted firmware NCA folder')
+            path = filedialog.askdirectory(parent=self.root, title=self.cat('ui.pick_firmware'))
         elif name == 'title_keys':
-            path = filedialog.askopenfilename(parent=self.root, title='Choose title.keys', filetypes=[('Keys', '*.keys')])
+            path = filedialog.askopenfilename(parent=self.root, title=self.cat('ui.pick_title_keys'),
+                                              filetypes=[(self.cat('ui.type_keys'), '*.keys')])
         else:
             return super().pick_file(name, pick_id)
         if path:
@@ -863,8 +751,8 @@ class App(BaseApp):
             from .installed_launcher import open_installed
             open_installed(self.model.dest)
         except OSError as error:
-            messagebox.showerror('Launcher could not start',
-                'Setup finished. Open Rengage-Launcher.exe in your game folder.\n\n' + str(error), parent=self.root)
+            messagebox.showerror(self.cat('ui.launch_error'),
+                self.cat('ui.open_launcher') + '\n\n' + str(error), parent=self.root)
             return
         getattr(self, 'on_installed', self.root.destroy)()
 
@@ -875,7 +763,7 @@ class App(BaseApp):
             from .launcher import launch_game
             launch_game(dest)
         except OSError as error:
-            messagebox.showerror('Engage could not start', str(error), parent=self.root)
+            messagebox.showerror(self.cat('ui.game_error'), str(error), parent=self.root)
 
 
 class Banner(tk.Canvas):
@@ -986,18 +874,17 @@ def main():
         if args.dest:
             app.vars['dest'].set(args.dest)
     else:
+        set_language(load_language())
         try:
             from .launcher_gui import Launcher
             app = Launcher(root, paths, args.dest, remember=not args.selftest, apply_update=args.apply_update)
             if args.setup_complete and not args.selftest:
-                message = ('Setup is complete. You can delete the original extracted setup folder.\n\n'
-                           'From now on, open Rengage-Launcher.exe in your game folder to play, change settings or run Setup / Update.\n\n'
-                           f'Game folder: {app.dest}')
-                app.status.set('Setup complete. Use Rengage-Launcher.exe in your game folder. The original extracted setup folder can be deleted.')
-                root.after_idle(lambda: messagebox.showinfo('Setup complete', message, parent=root))
+                message = tr('Setup complete. Use Rengage-Launcher.exe in your game folder. The original extracted setup folder can be deleted.')
+                app.status.set(message)
+                root.after_idle(lambda: messagebox.showinfo(tr('Setup complete'), f'{message}\n\n{app.dest}', parent=root))
         except (ImportError, OSError, RuntimeError) as error:
-            messagebox.showerror('Launcher could not start',
-                'Extract the entire setup ZIP, keeping its files together, then try again.\n\n' + str(error), parent=root)
+            messagebox.showerror(tr('Launcher could not start'),
+                tr('Extract the entire setup ZIP and try again.') + '\n\n' + str(error), parent=root)
             root.destroy()
             return
     if args.selftest:

@@ -91,9 +91,11 @@ licence texts into `upscalers\streamline` beside `engage.exe`. Rengage does not
 bundle NVIDIA's DLLs. The download runs in the background with a progress line
 and can be cancelled; existing DLSS files are replaced. DLSS needs an RTX card.
 
-The launcher's own interface language is picked with the button at the bottom of the left rail (**English** / **简体中文**). It is
-remembered per user in `%APPDATA%\Rengage\launcher.json` and is separate from the game's language setting:
-a player may read the launcher in Chinese and play the game in English. The first start follows the Windows language.
+Use the globe at the bottom left of the launcher or Setup to switch both windows between English,
+简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español, Italiano and Português (Brazil).
+The first start follows the Windows display language, with English as the fallback.
+Rengage remembers the choice in `%APPDATA%\Rengage\launcher.json` for the current user.
+The game language and the F1 menu have their own language options.
 
 Save loading happens in the game's title menu. **Open folder** opens
 `profile/save`; **Back up** makes a ZIP in `save-backups`, including committed

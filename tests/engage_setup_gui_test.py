@@ -346,7 +346,8 @@ class SetupWindowTest(unittest.TestCase):
         self.assertEqual(setup_gui.LANGUAGES['zh-Hans'], '简体中文')
 
     def test_the_rail_stays_left_of_the_main_column_after_a_language_switch(self):
-        self.app.change_language('zh-Hans')
+        with patch('engage_setup.gui.save_language'):
+            self.app.change_language('zh-Hans')
         self.assertEqual(self.app.ui_lang, 'zh-Hans')
         slaves = [str(widget) for widget in self.root.pack_slaves()]
         self.assertEqual(slaves[0], str(self.app.rail))

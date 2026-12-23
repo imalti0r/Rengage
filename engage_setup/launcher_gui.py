@@ -3,7 +3,6 @@
 The window is a narrow midnight-navy rail on the left (pages, interface language, Setup / Update)
 beside a wide stage that holds the cathedral hero and, below it, the three inset status panels.
 """
-import json
 import os
 from pathlib import Path
 import queue
@@ -14,15 +13,10 @@ import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 from . import dlss, launcher as ops
-from .i18n import LANGUAGES, load_language, save_language, set_language, tr
+from .i18n import LANGUAGES, load_language, read_state, save_language, save_state, set_language, tr
 
 BG, PANEL, INK, MUTED, GOLD = '#091426', '#101f35', '#eee9dd', '#a4afc0', '#ecc254'
 RAIL, SLATE = '#0b192c', '#29384a'
-
-# The rail's own wording: one short word per row, as the approved design shows it, so it differs from the
-# longer page headings. The order is home, mods, saves, settings, setup.
-RAIL_LABELS = {'en': ('Home', 'Mods', 'Saves', 'Settings', 'Setup/Update'),
-               'zh-Hans': ('主页', '模组', '存档', '设置', '安装与更新')}
 
 
 def render_scale_input(text):
@@ -50,18 +44,13 @@ class Launcher:
         self.update_cancel = None
         self.dlss_busy, self.dlss_cancel = False, None
         self.dlss_events = queue.Queue()
-        self.state_path = Path(os.environ.get('APPDATA', Path.home())) / 'Rengage/launcher.json'
         if not dest:
             from .installed_launcher import installed_game
             dest = installed_game(layout.root)
         if not dest:
-            try:
-                saved = json.loads(self.state_path.read_text())
-                dest = saved.get('install') if isinstance(saved, dict) else None
-                if not isinstance(dest, str):
-                    dest = None
-            except (OSError, ValueError):
-                pass
+            dest = read_state().get('install')
+            if not isinstance(dest, str):
+                dest = None
         if not dest and (layout.root / 'engage.exe').is_file():
             dest = layout.root
         self.dest = Path(dest).resolve() if dest else None
@@ -174,7 +163,7 @@ class Launcher:
         launcher only hands it the labels and the command each row runs.
         """
         from .rail import Rail
-        labels = RAIL_LABELS[self.ui_language]
+        labels = [tr(key) for key in ('Home', 'Mods', 'Saves', 'Settings', 'Setup/Update')]
         rows = [(key, label, (lambda k=key: self.show(k)))
                 for key, label in zip(('play', 'mods', 'saves', 'settings'), labels)]
         # Setup / Update opens the installer in its own window; the rail still marks the choice page
@@ -201,11 +190,28 @@ class Launcher:
         """Switch the launcher's own wording and rebuild the window in it."""
         if wanted == self.ui_language:
             return
+        pending = self.current_settings()
+        scale_text = self.setting_vars['render_scale'].get()
+        show_update = bool(self.update_bar.winfo_manager())
         self.ui_language = set_language(wanted)
-        save_language(wanted)
+        save_language(self.ui_language)
+        if self.wizard_app and self.wizard.winfo_exists() and self.wizard_app.ui_lang != self.ui_language:
+            self.wizard_app.change_language(self.ui_language)
         self.root.title(tr('Rengage'))
         self.status.set(tr('Language changed.'))
         self.build_window()
+        # Preserve edits using ini values, since the displayed labels have just changed.
+        for key, value in pending.items():
+            if key == 'render_scale':
+                self.setting_vars[key].set(tr('Game default') if value == 'game' else scale_text)
+            else:
+                self.setting_vars[key].set(self.setting_labels[key].get(value, value))
+        if show_update and self.update_info:
+            self.show_update()
+
+    def show_update(self):
+        self.update_message.set(tr('Launcher update v') + self.update_info.version + tr(' is available.'))
+        self.update_bar.pack(side='bottom', fill='x', before=self.content)
 
     def later(self, milliseconds, action):
         slot = []
@@ -375,7 +381,8 @@ class Launcher:
         self.mods.column('#0', width=self.px(240), minwidth=self.px(120))
         for key, title, width in [('enabled', 'Status', 120), ('files', 'Files', 60), ('conflicts', 'Overlaps', 80)]:
             self.mods.heading(key, text=tr(title))
-            self.mods.column(key, width=self.px(width), minwidth=self.px(50), stretch=False)
+            heading_width = tkfont.Font(font=(self.ui_font, 11)).measure(tr(title)) + self.px(18)
+            self.mods.column(key, width=max(self.px(width), heading_width), minwidth=self.px(50), stretch=False)
         scroll = ttk.Scrollbar(listing, orient='vertical', command=self.mods.yview)
         self.mods.configure(yscrollcommand=scroll.set)
         self.mods.pack(side='left', fill='both', expand=True)
@@ -469,7 +476,7 @@ class Launcher:
             self.require_idle()
             action()
         except (OSError, ValueError, zipfile.BadZipFile) as error:
-            self.status.set(str(error))
+            self.status.set(tr(str(error)))
 
     def refresh(self):
         self.refresh_icon()
@@ -505,7 +512,7 @@ class Launcher:
             self.home.set_saves(tr('Saved in profile/save.') if saves_found else
                                 tr('No saves found yet. Save once in-game to create them.'))
         except (OSError, ValueError) as error:
-            self.status.set(str(error))
+            self.status.set(tr(str(error)))
         self.location.set(str(self.dest) if self.dest else tr('No game folder selected'))
         self.home.set_location(str(self.dest) if self.dest else tr('No game folder selected'))
         self.home.set_summary(self.settings_loaded, list(self.mod_rows.values()))
@@ -536,7 +543,7 @@ class Launcher:
         try:
             self.require_idle()
         except (OSError, ValueError) as error:
-            self.status.set(str(error))
+            self.status.set(tr(str(error)))
             return
         prompt = tr('Download the NVIDIA Streamline {version} SDK (about {size} MiB) from NVIDIA\'s GitHub '
                     'release and place its DLLs in upscalers\\streamline?\n\nThe DLLs are not included with '
@@ -614,6 +621,8 @@ class Launcher:
             if not self.dlss_button.winfo_manager():
                 self.dlss_button.pack(side='left')
             self.dlss_button.configure(state='normal' if idle else 'disabled')
+        # Keep the cancel button and progress display intact during a launcher update.
+        self.language_button.configure(state='disabled' if self.update_cancel else 'normal')
         selection = self.mods.selection()
         if not selection or self.mod_rows[selection[0]].problem:
             self.toggle_button.configure(state='disabled')
@@ -628,8 +637,7 @@ class Launcher:
             self.dest = candidate
             if self.remember:
                 try:
-                    self.state_path.parent.mkdir(parents=True, exist_ok=True)
-                    self.state_path.write_text(json.dumps({'install': str(self.dest)}), encoding='utf-8')
+                    save_state(install=str(self.dest))
                 except OSError as error:
                     self.status.set(tr('Folder selected; could not remember it: ') + str(error))
             self.refresh()
@@ -670,7 +678,7 @@ class Launcher:
         try:
             self.require_closed_game()
         except (OSError, ValueError) as error:
-            self.status.set(str(error))
+            self.status.set(tr(str(error)))
             return
         if not messagebox.askyesno(tr('Update Rengage'),
                 tr('Download and install v') + f'{self.update_info.version}' +
@@ -772,7 +780,7 @@ class Launcher:
             self.mod_title.set(m.name)
             self.toggle_button.configure(text=tr('Disable mod') if m.enabled else tr('Enable mod'))
             self.toggle_button.configure(state='normal' if self.installed() and not self.game_alive() and not self.busy and not m.problem else 'disabled')
-            self.mod_note.set(m.problem or (f'{m.files}' + tr(' files · ') + f'{m.conflicts}' + tr(' overridden by earlier mods.') +
+            self.mod_note.set(tr(m.problem) or (f'{m.files}' + tr(' files · ') + f'{m.conflicts}' + tr(' overridden by earlier mods.') +
                               (tr(' Contains executable patches: those patches will be ignored.') if m.code else '') +
                               tr('\nChanges apply on the next launch.')))
             if m.problem:
@@ -792,9 +800,9 @@ class Launcher:
         attention = sum(bool(m.problem or m.conflicts) for m in self.mod_rows.values())
         self.mod_summary.set(f'{len(self.mod_rows)}' + tr(' installed    ·    ') + f'{enabled}' + tr(' enabled    ·    ') + f'{attention}' + tr(' need attention'))
         for key, m in self.mod_rows.items():
-            if query not in m.name.casefold() or (mode == 'Enabled' and (not m.enabled or m.problem)) or \
-               (mode == 'Disabled' and (m.enabled or m.problem)) or \
-               (mode == 'Needs attention' and not (m.problem or m.conflicts)):
+            if query not in m.name.casefold() or (mode == tr('Enabled') and (not m.enabled or m.problem)) or \
+               (mode == tr('Disabled') and (m.enabled or m.problem)) or \
+               (mode == tr('Needs attention') and not (m.problem or m.conflicts)):
                 continue
             self.mods.insert('', 'end', iid=key, text=m.name,
                              values=(tr('Unavailable') if m.problem else tr('Enabled') if m.enabled else tr('Disabled'), m.files, m.conflicts or '—'))
@@ -812,7 +820,7 @@ class Launcher:
                 m = self.mod_rows[selection[0]]
                 ops.set_mod_enabled(self.dest, m.name, not m.enabled)
                 self.refresh()
-                self.status.set(f'{m.name}: ' + tr('disabled') + ' / ' + tr('enabled'))
+                self.status.set(f'{m.name}: ' + tr('disabled' if m.enabled else 'enabled'))
         self.guarded(toggle)
 
     def background(self, action, message):
@@ -845,7 +853,7 @@ class Launcher:
                 path.mkdir(parents=True, exist_ok=True)
                 os.startfile(path)
         except OSError as error:
-            self.status.set(str(error))
+            self.status.set(tr(str(error)))
 
     def setup(self):
         if self.wizard and self.wizard.winfo_exists():
@@ -857,6 +865,7 @@ class Launcher:
         if self.dest:
             app.vars['dest'].set(str(self.dest))
         self.wizard_app = app
+        app.on_language = self.change_language
         app.on_installed = self.root.destroy
         app.play_button.configure(command=self.play_after_setup)
         self.status.set(tr('Setup / Update is open in its own window. Refresh here when it finishes.'))
@@ -874,10 +883,10 @@ class Launcher:
                 kind, value = self.update_install_events.get_nowait()
                 if kind == 'progress':
                     done, total, phase = value
-                    self.update_message.set(phase)
+                    self.update_message.set(tr(phase))
                     self.update_progress['value'] = done * 100 / total if total else 0
                 elif kind == 'ready':
-                    self.update_message.set('Checking the new launcher…')
+                    self.update_message.set(tr('Checking the new launcher…'))
                     try:
                         self.finish_launcher_update(value)
                         return
@@ -890,7 +899,7 @@ class Launcher:
                     self.update_later.configure(text=tr('Later'))
                     self.update_progress.pack_forget()
                     self.update_message.set(tr('Update did not finish. Your current launcher is available.'))
-                    self.status.set(str(value))
+                    self.status.set(tr(str(value)))
                     self.update_states()
         except queue.Empty:
             pass
@@ -901,8 +910,7 @@ class Launcher:
                 self.check_updates_button.configure(state='normal')
                 if update:
                     self.update_info = update
-                    self.update_message.set(tr('Launcher update v') + f'{update.version}' + tr(' is available.'))
-                    self.update_bar.pack(side='bottom', fill='x', before=self.content)
+                    self.show_update()
                 elif manual:
                     self.status.set(tr('Could not check updates. Try again later.') if error else tr('No newer published setup is available.'))
         except queue.Empty:
@@ -912,7 +920,7 @@ class Launcher:
                 ok, message = self.events.get_nowait()
                 self.busy = False
                 self.refresh()
-                self.status.set((tr('Finished: ') if ok else tr('Could not finish: ')) + message)
+                self.status.set((tr('Finished: ') if ok else tr('Could not finish: ')) + (message if ok else tr(message)))
         except queue.Empty:
             pass
         try:
@@ -932,7 +940,7 @@ class Launcher:
                 elif kind == 'cancelled':
                     self.status.set(tr('DLSS download cancelled.'))
                 else:
-                    self.status.set(tr('Could not download DLSS files: ') + str(value))
+                    self.status.set(tr('Could not download DLSS files: ') + tr(str(value)))
                 self.refresh_dlss()
                 self.update_states()
         except queue.Empty:
@@ -942,8 +950,7 @@ class Launcher:
                 self.dest = Path(self.wizard_app.model.dest).resolve()
                 if self.remember:
                     try:
-                        self.state_path.parent.mkdir(parents=True, exist_ok=True)
-                        self.state_path.write_text(json.dumps({'install': str(self.dest)}), encoding='utf-8')
+                        save_state(install=str(self.dest))
                     except OSError as error:
                         self.status.set(tr('Could not remember game folder: ') + str(error))
                 self.refresh()
