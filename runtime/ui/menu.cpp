@@ -1045,10 +1045,15 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
 
     const ImGuiStyle &st = ImGui::GetStyle();
     float bottom = ImGui::GetFrameHeight() + st.ItemSpacing.y * 2;
+    // Keep the extra spacing only when all the translated tab labels fit, including at high display DPI.
+    float available = ImGui::GetContentRegionAvail().x - (tab_count - 1) * st.ItemInnerSpacing.x;
+    for (int k = 0; k < tab_count; k++)
+        available -= ImGui::CalcTextSize(menu_text(kTabNames[k])).x + 2 * st.FramePadding.x + 1;
+    const char *pad = available >= tab_count * ImGui::CalcTextSize("    ").x ? "  " : "";
     if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTabListScrollingButtons)) {
         for (int k = 0; k < tab_count; k++) {
             char label[128];
-            snprintf(label, sizeof label, "  %s  ###tab%d", menu_text(kTabNames[k]), k);   // the id stays per language
+            snprintf(label, sizeof label, "%s%s%s###tab%d", pad, menu_text(kTabNames[k]), pad, k);
             if (!ImGui::BeginTabItem(label, nullptr, g_tab_request == k ? ImGuiTabItemFlags_SetSelected : 0)) continue;
             g_tab = k;
             if (g_focus_page == k) {
