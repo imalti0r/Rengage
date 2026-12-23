@@ -10,12 +10,15 @@
 
 extern "C" {
 #include "cfg.h"
+#include "game_library.h"
 #include "input.h"
 #include "input_map.h"
 #include "platform/platform.h"
 #include "ui_text.h"
 // host.h pulls in cpu.h, which is C only. Repeat the declarations needed here.
+#ifndef RT_GAME_LIBRARY
 extern const int rt_game_id;
+#endif
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
