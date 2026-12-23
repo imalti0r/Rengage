@@ -192,8 +192,12 @@ static int row(const char *key, UiTextId label, UiTextId desc, const RowView &v,
     }
     // the label and its note, clipped before the value
     ImVec4 clip(p.x, p.y, value_left - fs * 0.6f, p.y + h);
-    dl->AddText(font, fs, ImVec2(p.x + pad, ty), off ? kGrey : IM_COL32(240, 236, 224, 255), raw_label ? raw_label : menu_text(label), NULL, 0,
-                &clip);
+    const char *title = raw_label ? raw_label : menu_text(label);
+    float width = ImGui::CalcTextSize(title).x;
+    float room = clip.z - p.x - pad;
+    float size = !raw_label && width > 0 && width > room ? fs * fmaxf(0.78f, room / width) : fs;
+    dl->AddText(font, size, ImVec2(p.x + pad, ty + (fs - size) * 0.5f),
+                off ? kGrey : IM_COL32(240, 236, 224, 255), title, NULL, 0, &clip);
     const char *note = disabled        ? disabled
                      : off             ? menu_text(UI_MENU_SET_BY_ENV)
                      : m && !m->live ? menu_text(UI_MENU_AFTER_RESTART)

@@ -25,7 +25,7 @@ Getestet wurden das Intro, der Titelbildschirm, der erste Kampf mit Angriffsanim
 
 ## Spielen und Einstellungen
 
-Launcher und Installation unterstützen zehn Sprachen. Beim ersten Start gilt die Windows-Anzeigesprache. Danach wird deine Auswahl gespeichert. Spiel und F1-Menü haben eigene Sprachoptionen.
+Launcher und Installation unterstützen zehn Sprachen. Beim ersten Start gilt die Windows-Anzeigesprache. Danach wird deine Auswahl gespeichert. Unter **F1 → Menü → Menüsprache** wählst du die Sprache für das Menü und die Leistungsanzeige. Neben den zehn Sprachen steht auch Russisch zur Wahl. Die automatische Einstellung folgt Windows. Spieltexte und Sprachausgabe bleiben unverändert.
 
 - **F1** öffnet die Einstellungen im Spiel, **Tab** das Erkundungsmenü. Die Tastensymbole können dem Eingabegerät folgen. Auf dem Feld sind sie weiß, in Menüs blau.
 - Die Fenstergröße bestimmt beim nächsten Start die Auflösung bis 4K. Die 3D-Skalierung reicht von 25 bis 200 %. 90 und 120 FPS sind experimentell. Wechsle bei Problemen auf 30 oder 60 FPS.

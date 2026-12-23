@@ -25,7 +25,7 @@ Sono stati provati il filmato introduttivo, la schermata del titolo, la prima ba
 
 ## Gioco e impostazioni
 
-Il launcher e il programma di installazione condividono dieci lingue. Al primo avvio usano la lingua di Windows, poi ricordano la tua scelta. Il gioco e il menu F1 hanno opzioni di lingua proprie.
+Il launcher e il programma di installazione condividono dieci lingue. Al primo avvio usano la lingua di Windows, poi ricordano la tua scelta. In **F1 → Menu → Lingua del menu** puoi scegliere la lingua del menu e del pannello prestazioni. Oltre alle dieci lingue elencate è disponibile il russo. La modalità automatica segue Windows. I testi e le voci del gioco rimangono invariati.
 
 - **F1** apre le impostazioni di gioco e **Tab** il menu di esplorazione. Le icone possono seguire il dispositivo di input. Sono bianche sul campo e blu nei menu.
 - Le dimensioni della finestra determinano la risoluzione, fino al 4K, al riavvio. La scala 3D va dal 25 al 200%. Le modalità a 90 e 120 FPS sono sperimentali. In caso di problemi torna a 30 o 60 FPS.

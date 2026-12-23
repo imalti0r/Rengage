@@ -317,7 +317,7 @@ static int vk_up(const MenuTarget *t) {
 // and Chinese catalogs merged in from a system font when there is one (each language is named in its own script, and
 // its whole catalog rides along so the menu can be shown in it).
 // Made again when the window height changes; the old texture goes after the queue is idle (CreateFontsTexture).
-static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x0400, 0x052F, 0x2010, 0x2027, 0};
+static const ImWchar kRanges[] = {0x0020, 0x017F, 0x0400, 0x052F, 0x2010, 0x2027, 0};
 static const struct { const char *lang; UiTextId name; } kCjk[] = {
     {"ja", UI_MENU_LANGNAME_JA}, {"ko", UI_MENU_LANGNAME_KO}, {"zh-Hans", UI_MENU_LANGNAME_ZH_HANS},
     {"zh-Hant", UI_MENU_LANGNAME_ZH_HANT},
@@ -802,9 +802,13 @@ static void tab_controls(float scale) {
 
 static void tab_menu(float scale) {
     opt_begin("##menu", scale);
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
-                                     UI_MENU_LANGNAME_ZH_HANS};
-    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, 4, UI_MENU_MENU_LANG_DESC);
+    // Same order as MENU_LANG in cfg.c, preceded by the empty (automatic) value.
+    static const UiTextId langs[] = {
+        UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU, UI_MENU_LANGNAME_ZH_HANS,
+        UI_MENU_LANGNAME_ZH_HANT, UI_MENU_LANGNAME_JA, UI_MENU_LANGNAME_KO, UI_MENU_LANGNAME_FR,
+        UI_MENU_LANGNAME_DE, UI_MENU_LANGNAME_ES, UI_MENU_LANGNAME_IT, UI_MENU_LANGNAME_PT,
+    };
+    opt_choice("TOTK_MENU_LANG", UI_MENU_MENU_LANG, langs, IM_ARRAYSIZE(langs), UI_MENU_MENU_LANG_DESC);
     opt_end();
 }
 
@@ -1026,7 +1030,8 @@ static void layout_menu(uint32_t w, uint32_t h, float scale) {
     // the port version and the game update, right-aligned on the title line: what a bug report needs first
     char game[16], version[96];
     snprintf(game, sizeof game, "%d.%d.%d", rt_game_version / 100, rt_game_version / 10 % 10, rt_game_version % 10);
-    snprintf(version, sizeof version, rt_game_id == 1 ? "Rengage %s, game %s" : menu_text(UI_MENU_VERSION), rt_port_version, game);
+    snprintf(version, sizeof version, menu_text(rt_game_id == 1 ? UI_MENU_ENGAGE_VERSION : UI_MENU_VERSION),
+             rt_port_version, game);
     ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - ImGui::CalcTextSize(version).x);
     ImGui::TextDisabled("%s", version);
 

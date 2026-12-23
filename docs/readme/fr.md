@@ -25,7 +25,7 @@ Les essais couvrent la cinématique d’ouverture, l’écran titre, le premier 
 
 ## Jeu et réglages
 
-Le lanceur et l’installateur partagent dix langues. Ils suivent d’abord la langue d’affichage de Windows, puis mémorisent votre choix. Le jeu et le menu F1 ont leurs propres langues.
+Le lanceur et l’installateur partagent dix langues. Ils suivent d’abord la langue d’affichage de Windows, puis mémorisent votre choix. Dans **F1 → Menu → Langue du menu**, choisissez la langue du menu et du panneau de performances. Le russe s’ajoute aux dix langues ci-dessus. Le mode automatique suit Windows. Les textes et les voix du jeu restent inchangés.
 
 - **F1** ouvre les réglages en jeu et **Tab** le menu d’exploration. Les icônes peuvent suivre le périphérique utilisé. Elles sont blanches sur le terrain et bleues dans les menus.
 - La taille de la fenêtre détermine la résolution, jusqu’en 4K, au prochain lancement. L’échelle de rendu 3D va de 25 à 200 %. Les modes 90 et 120 FPS sont expérimentaux. Revenez à 30 ou 60 FPS en cas de problème.

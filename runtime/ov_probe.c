@@ -811,21 +811,24 @@ static void probe_fonts(void) {
            (unsigned long long)size, path);
 }
 
-// The host catalog (ui_text.c): every menu id has its own English and Russian text, the software keyboard keeps its
-// game-language rows, and menu_text follows TOTK_MENU_LANG.
+// Test every selectable menu language, keyboard-only fallback and live changes.
 static void probe_menu_text(void) {
     static const char *const langs[] = {"en", "ja", "fr", "de", "it", "es", "nl", "pt", "ru", "zh-Hans", "zh-Hant", "ko"};
-    for (int id = UI_MENU_FIRST; id <= UI_MENU_LAST_ID; id++) {
-        CHECK(ui_text_defined("en", (UiTextId)id) && ui_text_defined("ru", (UiTextId)id), "menu text id %d lacks en or ru", id);
-        CHECK(*ui_text_in("en", (UiTextId)id) && *ui_text_in("ru", (UiTextId)id), "menu text id %d is empty", id);
-        // the description pane keeps the whole text and a note after it (option_rows.cpp desc_set)
-        CHECK(strlen(ui_text_in("en", (UiTextId)id)) + 256 < UI_DESC_BYTES &&
-              strlen(ui_text_in("ru", (UiTextId)id)) + 256 < UI_DESC_BYTES, "menu text id %d is too long for the "
-              "description pane", id);
+    for (size_t i = 0; i < sizeof langs / sizeof *langs; i++) {
+        if (!strcmp(langs[i], "nl")) continue;   // keyboard only
+        for (int id = UI_MENU_FIRST; id <= UI_MENU_LAST_ID; id++) {
+            CHECK(ui_text_defined(langs[i], (UiTextId)id), "menu text id %d lacks %s", id, langs[i]);
+            // The description pane keeps the whole text and a note after it (option_rows.cpp desc_set).
+            CHECK(strlen(ui_text_in(langs[i], (UiTextId)id)) + 256 < UI_DESC_BYTES,
+                  "menu text id %d in %s is too long for the description pane", id, langs[i]);
+        }
+        cfg_set("TOTK_MENU_LANG", langs[i]);
+        CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in(langs[i], UI_MENU_CONTINUE),
+              "menu_text ignores MENU_LANG=%s", langs[i]);
     }
     CHECK(!ui_text_defined("en", UI_TEXT_COUNT) && !*ui_text_in("ru", UI_TEXT_COUNT), "an id past the catalog gives text");
     // other languages fall back to English for the menu, and keep their own keyboard texts
-    CHECK(!strcmp(ui_text_in("ja", UI_MENU_CONTINUE), ui_text_in("en", UI_MENU_CONTINUE)), "ja menu text is not English");
+    CHECK(!strcmp(ui_text_in("nl", UI_MENU_CONTINUE), ui_text_in("en", UI_MENU_CONTINUE)), "nl menu text is not English");
     CHECK(!strcmp(ui_text_in("ru", UI_SWKBD_OK), "ОК") && !strcmp(ui_text_in("de", UI_SWKBD_CANCEL), "Abbrechen") &&
           !strcmp(ui_text_in("en", UI_SWKBD_OK), "OK"), "keyboard texts changed");
     // language names: the same string in every row
@@ -836,15 +839,10 @@ static void probe_menu_text(void) {
     // the overlay formats keep their conversions
     CHECK(strstr(ui_text_in("ru", UI_MENU_OV_GAME_PCT), "%.0f%%") && strstr(ui_text_in("ru", UI_MENU_OV_MAX_MS), "%.1f"),
           "overlay format lost its conversion");
-    // menu_text follows the setting live
-    cfg_set("TOTK_MENU_LANG", "ru");
-    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in("ru", UI_MENU_CONTINUE), "menu_text ignores MENU_LANG=ru");
-    cfg_set("TOTK_MENU_LANG", "en");
-    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in("en", UI_MENU_CONTINUE), "menu_text did not follow MENU_LANG=en");
     cfg_set("TOTK_MENU_LANG", "");
     const char *sys = plat_ui_language();
-    int ru = !strncmp(sys, "ru", 2);
-    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in(ru ? "ru" : "en", UI_MENU_CONTINUE), "menu_text auto ignores the system language");
+    const char *lang = ui_text_lang(ov_switch_language(sys ? sys : ""));
+    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in(lang, UI_MENU_CONTINUE), "menu_text auto ignores the system language");
 }
 
 static void probe_main(Cpu *c) {

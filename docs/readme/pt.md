@@ -25,7 +25,7 @@ Os testes cobriram a abertura, a tela inicial, a primeira batalha e suas animaç
 
 ## Jogo e configurações
 
-O inicializador e o instalador compartilham dez idiomas. No primeiro uso, seguem o idioma de exibição do Windows. Depois, lembram sua escolha. O jogo e o menu F1 têm opções de idioma próprias.
+O inicializador e o instalador compartilham dez idiomas. No primeiro uso, seguem o idioma de exibição do Windows. Depois, lembram sua escolha. Em **F1 → Menu → Idioma do menu**, escolha o idioma do menu e do painel de desempenho. Além dos dez idiomas acima, você pode escolher o russo. O modo automático segue o idioma do Windows. Os textos e as vozes do jogo não mudam.
 
 - **F1** abre as configurações do jogo e **Tab** abre o menu de exploração. Os ícones podem acompanhar o dispositivo de entrada. Eles ficam brancos em campo e azuis nos menus.
 - O tamanho da janela determina a resolução, até 4K, ao reiniciar. A escala 3D vai de 25 a 200%. Os modos de 90 e 120 FPS são experimentais. Se houver problemas, volte para 30 ou 60 FPS.

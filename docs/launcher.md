@@ -95,7 +95,7 @@ Use the globe at the bottom left of the launcher or Setup to switch both windows
 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español, Italiano and Português (Brazil).
 The first start follows the Windows display language, with English as the fallback.
 Rengage remembers the choice in `%APPDATA%\Rengage\launcher.json` for the current user.
-The game language and the F1 menu have their own language options.
+Choose the F1 menu and performance overlay language under **F1 → Menu → Menu language**. These ten languages and Russian are available. Auto follows Windows. This leaves game text and voices unchanged.
 
 Save loading happens in the game's title menu. **Open folder** opens
 `profile/save`; **Back up** makes a ZIP in `save-backups`, including committed

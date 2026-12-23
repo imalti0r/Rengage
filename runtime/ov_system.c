@@ -83,7 +83,7 @@ int ov_operation_mode_flip_ended(void) {
 int ov_op_flipped(void) { return g_op_flip_pending && g_op_flip_frames > 0; }
 
 // The Switch language for a BCP 47 tag; en-US for a language the game does not ship.
-static const char *switch_language(const char *tag) {
+const char *ov_switch_language(const char *tag) {
     char lang[8] = "", region[4] = "", script[8] = "";
     size_t n = strcspn(tag, "-_");
     if (n < sizeof lang)
@@ -136,7 +136,7 @@ const char *ov_language(void) {
         if (*plat_user_locale()) snprintf(sys, sizeof sys, "%s", plat_user_locale());
         tag = sys;
     }
-    return switch_language(tag);
+    return ov_switch_language(tag);
 }
 
 // LanguageCode GetDesiredLanguage(): char[8] in x0

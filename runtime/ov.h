@@ -14,6 +14,7 @@ int ov_handheld(void);                     // TOTK_OPERATION_MODE=handheld (defa
 void ov_operation_mode_flip(void);         // report the other console mode for a second: the game rebuilds its display
 int ov_op_flipped(void);                   // whether that flip is in effect right now
 int ov_operation_mode_flip_ended(void);    // true once, at the moment the flip ends
+const char *ov_switch_language(const char *tag);  // BCP 47 to a supported Switch language code
 const char *ov_language(void);             // the game's language, a Switch language code ("en-US", "zh-Hans", ...)
 const char *ov_shared_font_dir(char *buf, size_t n);   // configured path (exe-relative), sibling fonts/shared-fonts, extraction
 uint64_t ov_bfttf_size(const uint8_t *p, uint64_t len); // decoded font size of a BFTTF image, 0 if it is not one

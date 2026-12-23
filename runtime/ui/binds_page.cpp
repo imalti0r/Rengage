@@ -14,7 +14,8 @@ extern "C" {
 #include "input_map.h"
 #include "platform/platform.h"
 #include "ui_text.h"
-// host.h pulls in cpu.h, which is C only: the one function needed from it, as declared there.
+// host.h pulls in cpu.h, which is C only. Repeat the declarations needed here.
+extern const int rt_game_id;
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 }
 
@@ -46,6 +47,8 @@ static uint64_t g_note_until;
 static const char *action_label(int a) { return menu_text((UiTextId)(UI_BIND_A + a)); }
 
 static UiTextId action_desc(int a) {
+    // Engage changes button actions with the current screen. Show remapping help instead of TotK actions.
+    if (rt_game_id == 1 && a <= B_DOWN) return UI_BINDS_HELP;
     if (a <= B_MINUS) return (UiTextId)(UI_BIND_DESC_A + a);
     if (a <= B_DOWN) return UI_BIND_DESC_DPAD;
     return a <= B_SL_DOWN ? UI_BIND_DESC_MOVE : UI_BIND_DESC_CAMERA;

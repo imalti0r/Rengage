@@ -24,7 +24,7 @@ Later chapters, long sessions and every graphics effect have not been checked. B
 - **NVIDIA DLSS** at DLAA, Quality, Balanced, Performance and Ultra Performance, plus FSR 1 and bilinear scaling. The performance overlay reports the resolution you chose, the real 3D render size and the DLSS mode with its ratio. NVIDIA's Streamline DLLs are not bundled: **Settings → Download DLSS files** fetches them into `upscalers\streamline` for you.
 - **Resolution up to 4K**, with a 3D render scale from 25 % to 200 % typed by hand.
 - **RomFS mods**, save backups, and a launcher that checks for its own updates.
-- **Ten interface languages** in the launcher and installer. Use the globe at the bottom left of either window. They follow Windows on first launch and remember your choice. The game and F1 menu have separate language options.
+- **Ten interface languages** in the launcher and installer. Use the globe at the bottom left of either window. They follow Windows on first launch and remember your choice. Choose the F1 menu and performance overlay language under **F1 → Menu → Menu language**. These ten languages and Russian are available. Auto follows Windows. This leaves game text and voices unchanged.
 
 ![Settings: window mode, DLSS mode, render scale, button prompts](docs/screenshots/settings.png)
 

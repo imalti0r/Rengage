@@ -25,7 +25,7 @@ Se probaron la introducción, la pantalla de título, el primer combate y sus an
 
 ## Juego y ajustes
 
-El lanzador y el instalador comparten diez idiomas. Al principio usan el idioma de Windows y después recuerdan tu elección. El juego y el menú F1 tienen sus propias opciones de idioma.
+El lanzador y el instalador comparten diez idiomas. Al principio usan el idioma de Windows y después recuerdan tu elección. En **F1 → Menú → Idioma del menú**, elige el idioma del menú y del panel de rendimiento. Además de los diez idiomas anteriores, puedes elegir el ruso. El modo automático usa el idioma de Windows. Los textos y las voces del juego no cambian.
 
 - **F1** abre los ajustes del juego y **Tab** el menú de exploración. Los iconos se pueden adaptar al dispositivo de entrada. Son blancos en el campo y azules en los menús.
 - El tamaño de ventana determina la resolución, hasta 4K, al reiniciar. La escala 3D va del 25 al 200 %. Los modos de 90 y 120 FPS son experimentales. Si hay problemas, vuelve a 30 o 60 FPS.

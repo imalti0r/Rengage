@@ -164,8 +164,8 @@
 # lang = en-US
 # System mode reported to the game: docked or handheld.
 # operation_mode = docked
-# Language of the settings menu and the overlay: en or ru. Default: the Windows display language, English if it is
-# neither.
+# Settings menu and overlay language: en, ru, zh-Hans, zh-Hant, ja, ko, fr, de, es, it or pt.
+# Leave unset to follow the Windows display language, with English as the fallback.
 # menu_lang = en
 
 [audio]

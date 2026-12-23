@@ -1,6 +1,6 @@
 // Catalog of the text the host shows the player (ui_text.h). One array per catalog language, indexed by UiTextId: a new
 // string gets an id in ui_text.h and an entry in every language that has one (a missing entry falls back to English).
-// The software keyboard has every language; the menu has English and Russian.
+// The Dutch catalog is keyboard-only. Menu choices include only complete catalogs.
 #include <stdatomic.h>
 #include <string.h>
 
@@ -15,7 +15,7 @@ typedef struct { const char *lang; const char *const *text; } Row;
 #define LANG_NAMES \
     [UI_MENU_LANGNAME_EN] = "English", [UI_MENU_LANGNAME_JA] = "日本語", [UI_MENU_LANGNAME_FR] = "Français", \
     [UI_MENU_LANGNAME_DE] = "Deutsch", [UI_MENU_LANGNAME_IT] = "Italiano", [UI_MENU_LANGNAME_ES] = "Español", \
-    [UI_MENU_LANGNAME_NL] = "Nederlands", [UI_MENU_LANGNAME_RU] = "Русский", \
+    [UI_MENU_LANGNAME_NL] = "Nederlands", [UI_MENU_LANGNAME_PT] = "Português", [UI_MENU_LANGNAME_RU] = "Русский", \
     [UI_MENU_LANGNAME_ZH_HANS] = "简体中文", [UI_MENU_LANGNAME_ZH_HANT] = "繁體中文", [UI_MENU_LANGNAME_KO] = "한국어"
 
 // SWKBD: TITLE, PROMPT, DEFAULT_NAME (at most 9 UTF-16 units, no '@' '%' '\'), OK, CANCEL, PAD_HINT.
@@ -47,6 +47,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "after restart", [UI_MENU_SET_BY_ENV] = "set by environment variable",
     [UI_MENU_SAVE_FAILED] = "could not save settings",
     [UI_MENU_VERSION] = "TotK Recomp %s, game %s",
+    [UI_MENU_ENGAGE_VERSION] = "Rengage %s, game %s",
 
     [UI_MENU_FULLSCREEN] = "Fullscreen", [UI_MENU_FULLSCREEN_DESC] = "Fills the screen with the game; F11 toggles it.",
     [UI_MENU_WINDOW_SIZE] = "Window size", [UI_MENU_WINDOW_SIZE_DESC] = "Size of the game window when not fullscreen. Engage builds its display buffers at start, so a new size applies when the game next starts.",
@@ -198,7 +199,7 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_BIND_DESC_R] = "Throw a weapon.", [UI_BIND_DESC_ZL] = "Shield, lock on.", [UI_BIND_DESC_ZR] = "Bow.",
     [UI_BIND_DESC_PLUS] = "Menu, inventory.", [UI_BIND_DESC_MINUS] = "Map.",
     [UI_BIND_DESC_DPAD] = "Quick-select.",
-    [UI_BIND_DESC_MOVE] = "Moves Link like the left stick. The controller's left stick always works too.",
+    [UI_BIND_DESC_MOVE] = "Moves like the left stick. The controller's left stick always works too.",
     [UI_BIND_DESC_CAMERA] = "Turns the camera like the right stick. The mouse and the controller's right stick always "
                             "work too.",
     [UI_KEY_SPACE] = "Space", [UI_KEY_TAB] = "Tab", [UI_KEY_LSHIFT] = "Left Shift", [UI_KEY_LCTRL] = "Left Ctrl",
@@ -343,6 +344,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "после перезапуска", [UI_MENU_SET_BY_ENV] = "задано переменной окружения",
     [UI_MENU_SAVE_FAILED] = "не удалось сохранить настройки",
     [UI_MENU_VERSION] = "TotK Recomp %s, игра %s",
+    [UI_MENU_ENGAGE_VERSION] = "Rengage %s, игра %s",
 
     [UI_MENU_FULLSCREEN] = "Полный экран", [UI_MENU_FULLSCREEN_DESC] = "Игра на весь экран; F11 переключает режим.",
     [UI_MENU_WINDOW_SIZE] = "Размер окна", [UI_MENU_WINDOW_SIZE_DESC] = "Размер окна игры вне полноэкранного режима. Engage строит буферы дисплея при запуске, поэтому новый размер применяется при следующем запуске.",
@@ -369,6 +371,13 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_RENDER_SCALE_DESC] = "Размер 3D-сцены относительно разрешения игры; FSR игры доводит её до этого размера. "
                                   "Выше 100 % сглаживает лесенки на краях (суперсэмплинг) ценой большой нагрузки на GPU.",
     [UI_MENU_RENDER_SCALE_GAME] = "Как в игре (83 %)",
+    [UI_MENU_ENGAGE_OUTPUT_DESC] = "Разрешение изображения и интерфейса Engage. Доступны только размеры 16:9. "
+                                   "Чем выше разрешение, тем больше нагрузка на видеокарту и расход видеопамяти.",
+    [UI_MENU_ENGAGE_SCALE_DESC] = "Размер трёхмерной сцены относительно разрешения игры. В режиме «Игра» масштаб "
+                                  "зависит от сцены. Вручную можно задать от 25 до 200 %. При значениях выше 100 % "
+                                  "включается ресурсоёмкая супервыборка. Нажмите A, чтобы ввести значение.",
+    [UI_MENU_ENGAGE_SCALE_GAME] = "Игра (зависит от сцены)",
+    [UI_MENU_ENGAGE_SCALE_DLSS] = "Масштаб 3D: 100 % (зависит от режима DLSS)",
     [UI_MENU_UPSCALER] = "Масштабирование под окно",
     [UI_MENU_UPSCALER_DESC] = "Как картинка растягивается, когда окно больше разрешения игры. FSR сохраняет края и "
                               "детали чётче билинейного.",
@@ -493,7 +502,7 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_BIND_DESC_R] = "Бросок оружия.", [UI_BIND_DESC_ZL] = "Щит, захват цели.", [UI_BIND_DESC_ZR] = "Лук.",
     [UI_BIND_DESC_PLUS] = "Меню, инвентарь.", [UI_BIND_DESC_MINUS] = "Карта.",
     [UI_BIND_DESC_DPAD] = "Быстрый выбор.",
-    [UI_BIND_DESC_MOVE] = "Двигает Линка, как левый стик. Левый стик контроллера тоже всегда работает.",
+    [UI_BIND_DESC_MOVE] = "Движение как при использовании левого стика. Левый стик контроллера тоже всегда работает.",
     [UI_BIND_DESC_CAMERA] = "Поворачивает камеру, как правый стик. Мышь и правый стик контроллера тоже всегда "
                             "работают.",
     [UI_KEY_SPACE] = "Пробел", [UI_KEY_TAB] = "Tab", [UI_KEY_LSHIFT] = "Левый Shift", [UI_KEY_LCTRL] = "Левый Ctrl",
@@ -616,15 +625,41 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_OV_SCALE_BILINEAR] = "билинейное",
 };
 
-#define SWKBD_ONLY(name, ...) static const char *const name[UI_TEXT_COUNT] = {SWKBD(__VA_ARGS__)}
-SWKBD_ONLY(text_ja, "文字入力", "名前を入力してください", "ウマ", "OK", "キャンセル", "コントローラー: A = OK、B = キャンセル");
-SWKBD_ONLY(text_fr, "Saisie de texte", "Entrez un nom", "Cheval", "OK", "Annuler", "Manette : A = OK, B = Annuler");
-SWKBD_ONLY(text_de, "Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen");
-SWKBD_ONLY(text_it, "Inserimento testo", "Inserisci un nome", "Cavallo", "OK", "Annulla", "Controller: A = OK, B = Annulla");
-SWKBD_ONLY(text_es, "Introducir texto", "Introduce un nombre", "Caballo", "Aceptar", "Cancelar",
-           "Mando: A = Aceptar, B = Cancelar");
-SWKBD_ONLY(text_nl, "Tekstinvoer", "Voer een naam in", "Paard", "OK", "Annuleren", "Controller: A = OK, B = Annuleren");
-SWKBD_ONLY(text_pt, "Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar");
+static const char *const text_ja[UI_TEXT_COUNT] = {
+    SWKBD("文字入力", "名前を入力してください", "ウマ", "OK", "キャンセル", "コントローラー: A = OK、B = キャンセル"),
+#include "ui/locales/ja.inc"
+};
+
+static const char *const text_fr[UI_TEXT_COUNT] = {
+    SWKBD("Saisie de texte", "Entrez un nom", "Cheval", "OK", "Annuler", "Manette : A = OK, B = Annuler"),
+#include "ui/locales/fr.inc"
+};
+
+static const char *const text_de[UI_TEXT_COUNT] = {
+    SWKBD("Texteingabe", "Gib einen Namen ein", "Pferd", "OK", "Abbrechen", "Controller: A = OK, B = Abbrechen"),
+#include "ui/locales/de.inc"
+};
+
+static const char *const text_it[UI_TEXT_COUNT] = {
+    SWKBD("Inserimento testo", "Inserisci un nome", "Cavallo", "OK", "Annulla", "Controller: A = OK, B = Annulla"),
+#include "ui/locales/it.inc"
+};
+
+static const char *const text_es[UI_TEXT_COUNT] = {
+    SWKBD("Introducir texto", "Introduce un nombre", "Caballo", "Aceptar", "Cancelar",
+           "Mando: A = Aceptar, B = Cancelar"),
+#include "ui/locales/es.inc"
+};
+
+static const char *const text_nl[UI_TEXT_COUNT] = {
+    SWKBD("Tekstinvoer", "Voer een naam in", "Paard", "OK", "Annuleren", "Controller: A = OK, B = Annuleren"),
+};
+
+static const char *const text_pt[UI_TEXT_COUNT] = {
+    SWKBD("Inserir texto", "Introduz um nome", "Cavalo", "OK", "Cancelar", "Comando: A = OK, B = Cancelar"),
+#include "ui/locales/pt.inc"
+};
+
 // Simplified Chinese: the whole menu catalog (translation of text_en above).
 static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     SWKBD("文字输入", "请输入名字", "马儿", "确定", "取消", "手柄：A 确定，B 取消"),
@@ -650,6 +685,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "重启后生效", [UI_MENU_SET_BY_ENV] = "由环境变量设置",
     [UI_MENU_SAVE_FAILED] = "设置保存失败",
     [UI_MENU_VERSION] = "TotK Recomp %s，游戏 %s",
+    [UI_MENU_ENGAGE_VERSION] = "Rengage %s，游戏 %s",
 
     [UI_MENU_FULLSCREEN] = "全屏", [UI_MENU_FULLSCREEN_DESC] = "让游戏铺满屏幕；F11 可切换。",
     [UI_MENU_WINDOW_SIZE] = "窗口大小", [UI_MENU_WINDOW_SIZE_DESC] = "非全屏时游戏窗口的大小。Engage 在启动时创建显示缓冲，因此新尺寸在下次启动时生效。",
@@ -773,7 +809,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_BIND_DESC_R] = "投掷武器。", [UI_BIND_DESC_ZL] = "盾牌、锁定。", [UI_BIND_DESC_ZR] = "弓。",
     [UI_BIND_DESC_PLUS] = "菜单、背包。", [UI_BIND_DESC_MINUS] = "地图。",
     [UI_BIND_DESC_DPAD] = "快捷选择。",
-    [UI_BIND_DESC_MOVE] = "像左摇杆一样移动林克。手柄的左摇杆始终有效。",
+    [UI_BIND_DESC_MOVE] = "像左摇杆一样移动。手柄的左摇杆始终有效。",
     [UI_BIND_DESC_CAMERA] = "像右摇杆一样转动镜头。鼠标与手柄的右摇杆始终有效。",
     [UI_KEY_SPACE] = "空格", [UI_KEY_TAB] = "Tab", [UI_KEY_LSHIFT] = "左 Shift", [UI_KEY_LCTRL] = "左 Ctrl",
     [UI_KEY_UP] = "方向键上", [UI_KEY_DOWN] = "方向键下", [UI_KEY_LEFT] = "方向键左",
@@ -890,8 +926,16 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_OV_FMT_DLSS] = "NVIDIA DLSS，%s", [UI_MENU_OV_FMT_DLSS_OFF] = "NVIDIA DLSS 未启用，%s", [UI_MENU_OV_FMT_DLSS_RATIO] = "DLSS %s / %.1f%%",
     [UI_MENU_OV_SCALE_BILINEAR] = "双线性",
 };
-SWKBD_ONLY(text_zh_hant, "文字輸入", "請輸入名字", "馬兒", "確定", "取消", "手把：A 確定，B 取消");
-SWKBD_ONLY(text_ko, "문자 입력", "이름을 입력하세요", "말", "확인", "취소", "컨트롤러: A 확인, B 취소");
+static const char *const text_zh_hant[UI_TEXT_COUNT] = {
+    SWKBD("文字輸入", "請輸入名字", "馬兒", "確定", "取消", "手把：A 確定，B 取消"),
+#include "ui/locales/zh-Hant.inc"
+};
+
+static const char *const text_ko[UI_TEXT_COUNT] = {
+    SWKBD("문자 입력", "이름을 입력하세요", "말", "확인", "취소", "컨트롤러: A 확인, B 취소"),
+#include "ui/locales/ko.inc"
+};
+
 
 static const Row rows[] = {
     {"en", text_en}, {"ja", text_ja}, {"fr", text_fr}, {"de", text_de}, {"it", text_it}, {"es", text_es},
@@ -927,21 +971,13 @@ const char *ui_text_in(const char *lang, UiTextId id) {
 
 const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language()), id); }
 
-// The menu language, re-read when cfg_version changes. TOTK_MENU_LANG "en" / "ru" / "zh-Hans"; anything else
-// (unset included) follows the system UI language: Russian for "ru", ..., Simplified Chinese for "zh", else English.
+// Only select rows with a menu. The keyboard also has languages with no menu translation.
 static const char *resolve_menu_lang(void) {
     const char *v = cfg_value("TOTK_MENU_LANG");
-    if (v && *v) {
-        if (!strcmp(v, "ru")) return "ru";
-        if (!strcmp(v, "en")) return "en";
-        if (!strcmp(v, "zh-Hans")) return "zh-Hans";
-    }
+    if (v && *v && ui_text_defined(v, UI_MENU_TITLE)) return find_row(v)->lang;
     const char *sys = plat_ui_language();
-    if (sys) {
-        if (!strcmp(sys, "ru") || !strncmp(sys, "ru-", 3)) return "ru";
-        if (!strcmp(sys, "zh-Hans") || !strncmp(sys, "zh-CN", 5) || !strncmp(sys, "zh_SG", 5)) return "zh-Hans";
-    }
-    return "en";
+    const char *lang = ui_text_lang(ov_switch_language(sys ? sys : ""));
+    return ui_text_defined(lang, UI_MENU_TITLE) ? lang : "en";
 }
 
 const char *menu_text(UiTextId id) {
