@@ -17,8 +17,10 @@ SETTINGS = {
     # player finds a setting where they last saw it.
     'fullscreen': ('display', 'Window mode', '0', {'0': 'Windowed', '1': 'Fullscreen'}),
     # Engage: the window size IS the game resolution (runtime/resolution.c engage_apply), so there is no separate
-    # game-resolution setting here: the in-game Screen tab has no such row either.
-    'window_size': ('display', 'Window size', '1920x1080', {v: v for v in ('1280x720', '1600x900', '1920x1080', '2560x1440', '3200x1800', '3840x2160')}),
+    # game-resolution setting here: the in-game Screen tab has no such row either. The 16:9 sizes come first, then the
+    # 21:9 and 32:9 monitor sizes, the same list as the in-game row (runtime/ui/menu.cpp row_window_size).
+    'window_size': ('display', 'Window size', '1920x1080', {v: v for v in ('1280x720', '1600x900', '1920x1080', '2560x1440', '3200x1800', '3840x2160',
+                                                                       '2560x1080', '3440x1440', '3840x1600', '5120x2160', '3840x1080', '5120x1440')}),
     'vk_present': ('display', 'Presentation', 'fifo', {'fifo': 'VSync', 'mailbox': 'Mailbox', 'immediate': 'Immediate'}),
     'perf_overlay': ('display', 'Performance overlay', 'off', {'off': 'Off', 'fps': 'FPS only', 'full': 'Full'}),
     'render_scale': ('display', '3D render scale', 'game', None),   # free text: "game" or 25..200 (launcher.py render_scale_text)

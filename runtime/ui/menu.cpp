@@ -491,9 +491,11 @@ static void list_gpus(VkInstance inst) {
     g_gpu_n = (int)n;
 }
 
-// Window sizes: the common 16:9 sizes that fit the monitor, the 1920x1080 default and the current size.
+// Window sizes: the common 16:9 sizes that fit the monitor, the 21:9 and 32:9 ultrawide monitor sizes (the same shapes
+// TotK's row_output_res offers), the 1920x1080 default and the current size.
 static const int kSizes[][2] = {{1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3200, 1800},
-                                {3840, 2160}};
+                                {3840, 2160}, {2560, 1080}, {3440, 1440}, {3840, 1600}, {5120, 2160}, {3840, 1080},
+                                {5120, 1440}};
 enum { MAX_SIZES = sizeof kSizes / sizeof *kSizes + 1 };
 
 static void row_window_size(void) {
@@ -503,6 +505,9 @@ static void row_window_size(void) {
     bool listed = false;
     for (size_t i = 0; i < sizeof kSizes / sizeof *kSizes; i++) {
         int w = kSizes[i][0], h = kSizes[i][1];
+        // Engage draws the 16:9 sizes and the ultrawide ones, not 1366x768 (resolution.c engage_window_size), so the
+        // row does not offer it a size the game would replace with 1280x720.
+        if (rt_game_id == 1 && w == 1366 && h == 768) continue;
         bool cur = cur_ok && w == cw && h == ch;
         if (have && (w > mw || h > mh) && !cur && !(w == 1920 && h == 1080)) continue;
         listed |= cur;
@@ -545,10 +550,8 @@ static void row_output_res(void) {
         snprintf(shown[i], sizeof shown[i], "%d × %d", w, h);   // U+00D7, the multiplication sign
         names[i] = shown[i];
     }
-    // Engage takes 16:9 sizes only, the first six entries: 1280x720 up to 3840x2160 (resolution.c
-    // lists the sizes it accepts); TotK gets every entry
-    opt_choice_list("TOTK_OUTPUT_RES", UI_MENU_OUTPUT_RES, vals, names, rt_game_id == 1 ? 6 : N,
-                    rt_game_id == 1 ? UI_MENU_ENGAGE_OUTPUT_DESC : UI_MENU_OUTPUT_RES_DESC);
+    // Engage never calls this row: its window size is the game resolution (resolution.c engage_apply, UI_MENU_WINDOW_SIZE).
+    opt_choice_list("TOTK_OUTPUT_RES", UI_MENU_OUTPUT_RES, vals, names, N, UI_MENU_OUTPUT_RES_DESC);
 }
 
 static void row_render_scale(void) {

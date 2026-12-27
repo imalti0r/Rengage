@@ -122,25 +122,31 @@ static int bigger(void) {
     return R.ow != BASE_W || R.oh != BASE_H || R.scene_set;
 }
 
-// What the settings tell Engage to draw, in the six 16:9 sizes the game takes: 0 a size as given, 1 a window that
-// is not one of them (the nearest size below), -1 TOTK_WINDOW_SIZE is not <width>x<height> at all (the game's own
-// 1920x1080). engage_apply logs the last two; engage_heap_extra_kib takes whatever came out as the session's draw
-// size. Both read the same setting, so the guest pool always covers what the game was told to draw.
+// What the settings tell Engage to draw, in the sizes the game takes: the six 16:9 sizes plus the 21:9 and 32:9
+// monitor sizes (runtime/ui/menu.cpp row_window_size and engage_setup/launcher.py offer the same ones). 0 a size as
+// given, 1 a window that is not one of them (the largest one that fits inside it), -1 TOTK_WINDOW_SIZE is not
+// <width>x<height> at all (the game's own 1920x1080). engage_apply logs the last two; engage_heap_extra_kib takes
+// whatever came out as the session's draw size. Both read the same setting, so the guest pool always covers what the
+// game was told to draw.
 static float dlss_shrink(void);   // defined below engage_apply's helpers; the pool sizing runs before it
 static int engage_window_size(unsigned *w, unsigned *h) {
     *w = BASE_W, *h = BASE_H;
     unsigned wn = 0, hn = 0;
     char tail;
     if (sscanf(cfg_value("TOTK_WINDOW_SIZE"), "%ux%u%c", &wn, &hn, &tail) != 2 || wn < 1280 || hn < 720) return -1;
-    static const unsigned kOk[][2] = {{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3200, 1800}, {3840, 2160}};
+    // 1366x768 is in the menu's list for TotK and not here: Engage only drew the six 16:9 sizes before the ultrawide
+    // ones, and the menu skips it for Engage so every size the row offers is one the game draws.
+    static const unsigned kOk[][2] = {{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3200, 1800}, {3840, 2160},
+                                      {2560, 1080}, {3440, 1440}, {3840, 1600}, {5120, 2160}, {3840, 1080}, {5120, 1440}};
     unsigned pw = 0, ph = 0;
-    for (size_t i = 0; i < sizeof kOk / sizeof *kOk; i++)
-        if (kOk[i][0] == wn && kOk[i][1] == hn) pw = wn, ph = hn;
-    if (!pw) {
-        for (size_t i = 0; i < sizeof kOk / sizeof *kOk; i++)
-            if (kOk[i][0] <= wn && kOk[i][1] <= hn) pw = kOk[i][0], ph = kOk[i][1];
-        if (!pw) pw = 1280, ph = 720;
+    for (size_t i = 0; i < sizeof kOk / sizeof *kOk; i++) {
+        if (kOk[i][0] == wn && kOk[i][1] == hn) { pw = wn, ph = hn; break; }
+        // The largest listed size that fits inside the window: mixing 16:9 and ultrawide shapes means list order
+        // no longer decides which of two fitting sizes is bigger (a 3840x1600 window also fits 3840x1080).
+        if (kOk[i][0] <= wn && kOk[i][1] <= hn && (uint64_t)kOk[i][0] * kOk[i][1] > (uint64_t)pw * ph)
+            pw = kOk[i][0], ph = kOk[i][1];
     }
+    if (!pw) pw = 1280, ph = 720;
     *w = pw, *h = ph;
     return pw != wn || ph != hn;
 }
@@ -336,14 +342,15 @@ static void engage_apply(const char *why) {
     // The window is the resolution: one setting, not a separate game size. The game composes its picture in the
     // window's size, and DLSS's mode divides that into what it renders. A picture larger than the window would be
     // scaled back down on its way to the screen, throwing away what DLSS upscaled. engage_window_size parses the
-    // setting (one of Engage's six 16:9 sizes, the nearest one below a window that is not such a size).
+    // setting (one of the 16:9, 21:9 or 32:9 sizes Engage draws, the largest listed size inside a window that is
+    // not one of them).
     unsigned w, h;
     int win = engage_window_size(&w, &h);
     if (win < 0)
         rt_log("resolution: TOTK_WINDOW_SIZE=%s is not <width>x<height>; the game draws 1920x1080",
               cfg_value("TOTK_WINDOW_SIZE"));
     else if (win > 0)
-        rt_log("resolution: the window size %s is not a 16:9 size Engage draws; the game uses %ux%u",
+        rt_log("resolution: the window size %s is not a size Engage draws; the game uses %ux%u",
               cfg_value("TOTK_WINDOW_SIZE"), w, h);
     E_target[0] = w & ~1u, E_target[1] = h & ~1u;
     // DLSS Quality/Performance/Ultra Performance: the game draws smaller and DLSS upscales to the size above,
@@ -397,6 +404,15 @@ static void engage_apply(const char *why) {
     // engage_scene replaces a load, so switching it off reads the asset's own renderScale: no stale value, and "game"
     // keeps meaning "whatever the game chose".
     rt_patch_switch(scene, fixed);
+    // Ultrawide output: Engage's canvases scale with the screen width (CanvasScaler MatchWidthOrHeight), so on an
+    // output wider than 16:9 the interface grows past the screen height and menus are cropped at the top and bottom.
+    // engage_ui makes the CanvasScaler take its Expand path, the smaller of the width and height ratios (the height
+    // ratio on an ultrawide screen), so the 1080-high layout stays whole and the extra width goes to the sides. At
+    // 16:9 every CanvasScaler mode gives the same scale, and the set stays off (the original code runs).
+    const int wide = (uint64_t)E_target[0] * 9 > (uint64_t)E_target[1] * 16;
+    int ui = rt_patch_set("engage_ui");
+    if (ui >= 0) rt_patch_switch(ui, wide);
+    else if (wide) rt_log("resolution: ultrawide output needs the engage_ui patch set; regenerate Engage C to fit the menus");
     // what the overlay reports (res_sizes): the size drawn and the 3D scene inside it
     E_draw[0] = w, E_draw[1] = h;
     E_scene[0] = (unsigned)(w * scale + 0.5f), E_scene[1] = (unsigned)(h * scale + 0.5f);

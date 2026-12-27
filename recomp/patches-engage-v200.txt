@@ -84,3 +84,75 @@ site engage_physics main 02972cf0 52800028 52800028 @page:x16 b9406a11 11000631 
 site engage_physics main 032fe5b0 b9402008 b9402008 @page:x16 b9406e11 11000631 b9006e11
 site engage_physics main 02b938e0 a9bc7bfd a9bc7bfd @page:x16 b9407211 11000631 b9007211
 site engage_physics main 03034760 a9bd7bfd a9bd7bfd @page:x16 b9407611 11000631 b9007611
+
+# Unity UI CanvasScaler.HandleScaleWithScreenSize (UnityEngine.UI.dll, main+0317cd60) reads the canvas's
+# ScreenMatchMode from this+0x2c here and dispatches on it: 0 MatchWidthOrHeight, 1 Expand, 2 Shrink. The game's
+# canvases scale with the width: on 3440x1440 the interface is drawn 1.79x (the width ratio, the prompt row measures
+# 1.78x), on 3840x1080 2x (the pause panel measures 750 px where 1920x1080 has 375), so a 1080-unit-high menu is laid out
+# in 804 or 540 units of height and its top and bottom are cropped off screen. The replacement mov w8, #1 selects
+# Expand, Unity's min(width/referenceWidth, height/referenceHeight): at 16:9 every mode gives the same scale; on an
+# output wider than 16:9 the height ratio wins, the whole 1080-high layout stays on screen and the extra width goes to
+# the sides. runtime/resolution.c engage_apply switches this set on only while the output is wider than 16:9.
+# 0317ce58: b9402e68 ldr w8, [x19, #0x2c]  ->  52800028 mov w8, #1
+#
+# Switching CanvasScaler to Expand makes the actual canvas scale factor Screen.height / 1080 instead of Screen.width / 1920
+# on ultrawide outputs. Engage's own menu cursor / UI helpers (App.BasicMenuContent.GetScreenScale, inlined copies in
+# BasicMenuContent/BasicDialogContent/BasicItemMenuContent/Cursor/CursorTop/AccessoryEquipmentInfo/HelpParamSetter/
+# ProfileCard* and an Item ctor) hardcode Screen.width / 1920.0f to convert between canvas units and world/screen-space
+# Transform.position; leaving them on width/1920 shifts menu cursors down by (aspect / (16/9) - 1) * halfRowHeight and
+# mis-scales cursor stepping. Patch each width/1920 site to height/1080 (bl Screen.get_height 0x2f8b960, mov #0x44870000
+# = 1080.0f or #0xc4870000 = -1080.0f) under the same engage_ui set so it matches CanvasScaler Expand on ultrawide and
+# stays untouched at 16:9.
+set engage_ui TOTK_ENGAGE_UI 0
+site engage_ui main 317ce58 b9402e68 52800028
+site engage_ui main 1bb9014 944f4a43 944f4a53
+site engage_ui main 1bb901c 52a89e08 52a890e8
+site engage_ui main 1ce0ed4 52a89e08 52a890e8
+site engage_ui main 1ce0ef0 944aaa8c 944aaa9c
+site engage_ui main 1ce0f80 944aaa68 944aaa78
+site engage_ui main 209b298 943bc1a2 943bc1b2
+site engage_ui main 209b2a0 52a89e08 52a890e8
+site engage_ui main 209b3a8 943bc15e 943bc16e
+site engage_ui main 209b3b0 52a89e08 52a890e8
+site engage_ui main 209ba6c 943bbfad 943bbfbd
+site engage_ui main 209ba74 52a89e08 52a890e8
+site engage_ui main 209bab4 943bbf9b 943bbfab
+site engage_ui main 209babc 52a89e08 52a890e8
+site engage_ui main 215a248 9438c5b6 9438c5c6
+site engage_ui main 215a250 52a89e08 52a890e8
+site engage_ui main 2321b44 9431a777 9431a787
+site engage_ui main 2321b4c 52a89e08 52a890e8
+site engage_ui main 2322770 9431a46c 9431a47c
+site engage_ui main 2322798 52a89e08 52a890e8
+site engage_ui main 2322d3c 9431a2f9 9431a309
+site engage_ui main 2322d44 52a89e08 52a890e8
+site engage_ui main 2454a88 942cdba6 942cdbb6
+site engage_ui main 2454a90 52b89e08 52b890e8
+site engage_ui main 2454b8c 942cdb65 942cdb75
+site engage_ui main 2454b94 52a89e08 52a890e8
+site engage_ui main 2456a80 942cd3a8 942cd3b8
+site engage_ui main 2456a88 52a89e08 52a890e8
+site engage_ui main 245d81c 942cb841 942cb851
+site engage_ui main 245d824 52b89e08 52b890e8
+site engage_ui main 2462f30 942ca27c 942ca28c
+site engage_ui main 2463128 52a89e17 52a890f7
+site engage_ui main 27b76b8 941f509a 941f50aa
+site engage_ui main 27b76c0 52a89e08 52a890e8
+site engage_ui main 27b7a70 941f4fac 941f4fbc
+site engage_ui main 27b7a78 52a89e08 52a890e8
+site engage_ui main 2bf75c8 940e50d6 940e50e6
+site engage_ui main 2bf7630 52a89e08 52a890e8
+site engage_ui main 2bf886c 940e4c2d 940e4c3d
+site engage_ui main 2bf8874 52a89e08 52a890e8
+site engage_ui main 2bf8cc0 940e4b18 940e4b28
+site engage_ui main 2bf8cc8 52a89e08 52a890e8
+site engage_ui main 2bf8ff4 940e4a4b 940e4a5b
+site engage_ui main 2bf8ffc 52a89e08 52a890e8
+site engage_ui main 2bf91b4 940e49db 940e49eb
+site engage_ui main 2bf9260 52a89e19 52a890f9
+site engage_ui main 2bf9534 940e48fb 940e490b
+site engage_ui main 2bf953c 52a89e08 52a890e8
+site engage_ui main 2bfb7f8 940e404a 940e405a
+site engage_ui main 2bfb800 52a89e08 52a890e8
+site engage_ui main 2bfb8f0 940e400c 940e401c
+site engage_ui main 2bfb8f8 52a89e08 52a890e8

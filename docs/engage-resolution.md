@@ -30,10 +30,27 @@ render_scale = game
 ```
 
 `TOTK_WINDOW_SIZE` and `TOTK_RENDER_SCALE` environment variables override the file.
-A window size that is not one of the six 16:9 sizes Engage draws (1280×720 …
-3840×2160) makes the game use the nearest smaller one. Invalid scales or
-percentages outside 50–150 fall back to Game. Window scaling, FSR presentation
-and color adjustment remain separate settings.
+A window size that is not one of the sizes Engage draws — the six 16:9 sizes
+(1280×720 … 3840×2160) and the 21:9 and 32:9 monitor sizes (2560×1080,
+3440×1440, 3840×1600, 5120×2160, 3840×1080, 5120×1440) — makes the game use
+the largest listed size that fits inside it. An unreadable scale falls back to
+Game; a typed percentage is clamped to 25–200.
+Window scaling, FSR presentation and color adjustment remain separate settings.
+
+## Ultrawide interface
+
+Engage's canvases scale with the screen width (Unity's CanvasScaler
+MatchWidthOrHeight), so on a screen wider than 16:9 the interface grows past
+the screen height and menus are cropped at the top and bottom. On those sizes
+the port switches every canvas to Expand, the smaller of the width and height
+ratios: the 1080-high layout stays whole and the extra width goes to the sides.
+At 16:9 every mode gives the same scale, so the original code runs.
+
+The game's menu cursor and screen-space helpers convert canvas units with
+`Screen.width / 1920`. The same patch set (`engage_ui`, switched on only while
+the output is wider than 16:9) points them at `Screen.height / 1080` to match
+the canvas scale, so cursors stay on their rows and cursor stepping keeps the
+row spacing.
 
 ## Guest memory
 

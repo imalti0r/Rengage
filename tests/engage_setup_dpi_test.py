@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -50,6 +51,18 @@ class LauncherResolutionTest(unittest.TestCase):
         self.assertEqual([ops.row_visible(k, {'upscaler': 'bilinear'}) for k in ('dlss_mode', 'sharpness')],
                          [False, True])
         self.assertTrue(ops.row_visible('window_size', {'upscaler': 'dlss'}))
+
+    def test_the_ultrawide_sizes_match_both_menus(self):
+        # The launcher's Window size row and the in-game Screen tab's row offer the same sizes, in the same order:
+        # the 16:9 ones, then the 21:9 and 32:9 monitor sizes. Engage skips 1366x768 (resolution.c engage_window_size
+        # replaces it with 1280x720), so the menu's table drops it for this game and the launcher never had it.
+        menu = (Path(__file__).resolve().parents[1] / 'runtime/ui/menu.cpp').read_text(encoding='utf-8')
+        block = menu.split('static const int kSizes[][2] = {', 1)[1].split('};', 1)[0]
+        sizes = [f'{w}x{h}' for w, h in re.findall(r'\{(\d+),\s*(\d+)\}', block)]
+        sizes = [s for s in sizes if s != '1366x768']
+        self.assertEqual(list(launcher.SETTINGS['window_size'][3]), sizes)
+        for wide in ('2560x1080', '3440x1440', '3840x1600', '5120x2160', '3840x1080', '5120x1440'):
+            self.assertIn(wide, sizes)
 
 
 if __name__ == '__main__':
